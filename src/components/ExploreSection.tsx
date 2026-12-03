@@ -1,0 +1,209 @@
+import { Star, Compass } from 'lucide-react';
+import type { Publication, RatedIdeaRecord } from '../types';
+
+interface ExploreSectionProps {
+  selectedTheme: string;
+  onSelectTheme: (theme: string) => void;
+  ratedIdeas: RatedIdeaRecord[];
+  publications: Publication[];
+  voterKey: string;
+  onRateIdeaRecord: (idea: RatedIdeaRecord, score: number) => Promise<void>;
+  onJumpToCommunity: () => void;
+}
+
+const EXPLORE_THEMES = [
+  'Todos',
+  'Deportes',
+  'Ficción',
+  'Política',
+  'Cultura',
+  'Música',
+  'Ciencia',
+  'Objetos',
+  'Sociedad',
+  'Videojuegos',
+];
+
+function computeAverage(ratings: Record<string, number>): { avg: string; count: number } {
+  const vals = Object.values(ratings || {});
+  if (vals.length === 0) return { avg: '—', count: 0 };
+  const sum = vals.reduce((acc, n) => acc + n, 0);
+  return { avg: (sum / vals.length).toFixed(1), count: vals.length };
+}
+
+export function ExploreSection({
+  selectedTheme,
+  onSelectTheme,
+  ratedIdeas,
+  publications,
+  voterKey,
+  onRateIdeaRecord,
+  onJumpToCommunity,
+}: ExploreSectionProps) {
+  const filteredIdeas =
+    selectedTheme === 'Todos'
+      ? ratedIdeas
+      : ratedIdeas.filter((idea) =>
+          idea.themes.some((t) => t.toLowerCase() === selectedTheme.toLowerCase())
+        );
+
+  const matchingPubs =
+    selectedTheme === 'Todos'
+      ? publications
+      : publications.filter((p) =>
+          (p.relatedThemes || []).some((t) => t.toLowerCase() === selectedTheme.toLowerCase())
+        );
+
+  return (
+    <section id="explorar" className="py-12 sm:py-16 bg-white border-b border-[#E2E6F0]">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <p className="text-sm font-semibold text-[#E84E3C] mb-2">
+              Descubrimiento cruzado y votación comunitaria
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
+              Explorar por Temas Relacionados
+            </h2>
+            <p className="text-base text-[#475069] mt-2 max-w-2xl">
+              Filtra combinaciones híbridas y obras por los mundos que contienen, y vota del 1 al 10 qué tan buena o sorprendente te pareció cada idea.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onJumpToCommunity}
+            className="px-4 py-2.5 bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629] text-sm font-semibold rounded-xl transition-colors self-start md:self-auto cursor-pointer whitespace-nowrap"
+          >
+            Ver {matchingPubs.length} obras relacionadas
+          </button>
+        </div>
+
+        {/* Interactive Theme Selector */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#F1F3F9] rounded-xl w-fit max-w-full">
+          {EXPLORE_THEMES.map((theme) => (
+            <button
+              key={theme}
+              type="button"
+              onClick={() => onSelectTheme(theme)}
+              className={`px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                selectedTheme === theme
+                  ? 'bg-[#121629] text-white shadow-2xs'
+                  : 'text-[#475069] hover:text-[#121629]'
+              }`}
+            >
+              {theme}
+            </button>
+          ))}
+        </div>
+
+        {/* Rated Ideas Grid */}
+        {filteredIdeas.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-[#F6F7FB] border border-[#E2E6F0] text-center">
+            <Compass className="w-8 h-8 text-[#2541B2] mx-auto mb-2" />
+            <p className="text-base font-semibold text-[#121629]">
+              Aún no hay ideas votadas con el tema "{selectedTheme}".
+            </p>
+            <p className="text-sm text-[#475069] mt-1">
+              Gira la ruleta y califica una idea del 1 al 10 para sumarla a esta sección.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {filteredIdeas.map((idea) => {
+              const { avg, count } = computeAverage(idea.ratings);
+              const myVote = idea.ratings[voterKey] ?? null;
+
+              return (
+                <article
+                  key={idea.id}
+                  className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 flex flex-col justify-between gap-5"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] mb-1">
+                          {idea.themes.map((t, i) => (
+                            <span key={t} className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onSelectTheme(t)}
+                                className="font-semibold text-[#2541B2] hover:underline cursor-pointer"
+                              >
+                                {t}
+                              </button>
+                              {i < idea.themes.length - 1 && <span aria-hidden="true">·</span>}
+                            </span>
+                          ))}
+                        </div>
+                        <h3 className="font-display text-2xl font-extrabold text-[#121629]">
+                          {idea.ideaName}
+                        </h3>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="inline-flex items-center gap-1 font-mono-tabular text-lg font-bold text-[#121629]">
+                          <Star className="w-4 h-4 text-[#E89B26] fill-[#E89B26]" />
+                          <span>{avg}</span>
+                          <span className="text-xs font-normal text-[#475069]">/10</span>
+                        </div>
+                        <p className="text-xs text-[#475069] font-mono-tabular">
+                          {count} {count === 1 ? 'voto' : 'votos'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-sm text-[#323A52] leading-relaxed mb-4">
+                      {idea.situation}
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                      {idea.elements.map((el, idx) => (
+                        <div
+                          key={`${el}-${idx}`}
+                          className="px-3 py-2 rounded-lg bg-white border border-[#E2E6F0] text-xs font-medium text-[#121629]"
+                        >
+                          {el}
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-xs text-[#475069]">
+                      <span className="font-semibold text-[#121629]">Mecánica:</span> {idea.mechanic}
+                    </p>
+                  </div>
+
+                  {/* 1-10 Vote Strip */}
+                  <div className="pt-4 border-t border-[#E2E6F0]">
+                    <div className="flex items-center justify-between text-xs text-[#475069] mb-2">
+                      <span className="font-semibold text-[#121629]">Calificar idea (1 a 10)</span>
+                      {myVote !== null && (
+                        <span className="font-semibold text-[#E84E3C]">Tu voto: {myVote}/10</span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-10 gap-1">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => onRateIdeaRecord(idea, num)}
+                          className={`py-1.5 rounded-md font-mono-tabular text-xs font-bold transition-colors cursor-pointer ${
+                            myVote === num
+                              ? 'bg-[#E84E3C] text-white'
+                              : 'bg-white border border-[#E2E6F0] hover:bg-[#E5E9F4] text-[#121629]'
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

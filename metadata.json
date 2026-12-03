@@ -1,0 +1,6 @@
+{
+  "name": "Trazambo",
+  "description": "Plataforma creativa multiagente con ruleta aleatoria de ideas adaptada a tu perfil, galería multimedia, comentarios, juegos de ingenio y música ambiental.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
