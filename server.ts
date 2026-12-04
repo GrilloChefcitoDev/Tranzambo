@@ -5,9 +5,14 @@ import path from 'node:path';
 import express from 'express';
 import multer from 'multer';
 import {
+  clearSessionCookie,
+  createPersistentSession,
   hashPassword,
+  hasSafeOriginOrCustomHeader,
   optionalAuth,
   requireAuth,
+  revokeSessionFromRequest,
+  setSessionCookie,
   signToken,
   verifyPassword,
   type AuthenticatedRequest,
@@ -28,11 +33,13 @@ import {
   isValidHexColor,
   isValidSafeMediaUrl,
   normalizeFrameId,
+  normalizeUsernameKey,
   parseMultiOccupations,
   resolveFrameColors,
   sanitizeCustomFrameRecipe,
   ZARAVIA_DEFAULT_AVATAR,
   ZARAVIA_DEFAULT_BANNER,
+  ZARAVIA_RESIDENT_STUDIO,
 } from './src/utils/profileFrames.ts';
 import type {
   AgeGroup,
@@ -166,9 +173,38 @@ const VALID_AGE_GROUPS = new Set<AgeGroup>(['child', 'teen', 'adult', 'senior'])
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '4mb' }));
 
-  // Auth: Register
+  // Auth: Live username availability check (for registration & profile rename)
+  app.get('/api/auth/check-username', (req, res) => {
+    const rawUsername = typeof req.query.username === 'string' ? req.query.username : '';
+    const excludeUserId = typeof req.query.excludeUserId === 'string' ? req.query.excludeUserId : '';
+    const clean = rawUsername.trim().replace(/\s+/g, ' ');
+    if (clean.length < 2 || clean.length > 40) {
+      res.json({
+        available: false,
+        reason: 'El nombre debe tener entre 2 y 40 caracteres.',
+      });
+      return;
+    }
+    const key = normalizeUsernameKey(clean);
+    const db = readDb();
+    const isReserved = key === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username);
+    const takenByOther = db.users.some(
+      (u) => u.id !== excludeUserId && normalizeUsernameKey(u.username) === key
+    );
+    if (isReserved || takenByOther) {
+      res.json({
+        available: false,
+        reason: 'Ese nombre de usuario ya está ocupado. Elige uno distinto.',
+      });
+      return;
+    }
+    res.json({ available: true });
+  });
+
+  // Auth: Register (unique username + max 3 accounts per email + persistent session cookie)
   app.post('/api/auth/register', (req, res) => {
     const {
       username,
@@ -189,9 +225,10 @@ async function startServer() {
       bannerColor,
       bannerAdjust,
       customStatus,
+      rememberSession,
     } = req.body ?? {};
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    const cleanUsername = typeof username === 'string' ? username.trim() : '';
+    const cleanUsername = typeof username === 'string' ? username.trim().replace(/\s+/g, ' ') : '';
     const parsedOccupations = Array.isArray(bodyOccupations)
       ? bodyOccupations.map((o) => String(o).trim()).filter(Boolean).slice(0, 6)
       : parseMultiOccupations(typeof occupation === 'string' ? occupation : '');
@@ -221,8 +258,22 @@ async function startServer() {
     }
 
     const db = readDb();
-    if (db.users.some((u) => u.email === cleanEmail)) {
-      res.status(409).json({ error: 'Ya existe una cuenta registrada con ese correo.' });
+    const usernameKey = normalizeUsernameKey(cleanUsername);
+    if (
+      usernameKey === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username) ||
+      db.users.some((u) => normalizeUsernameKey(u.username) === usernameKey)
+    ) {
+      res.status(409).json({
+        error: 'Ya existe una cuenta con ese nombre de usuario. Elige un nombre único.',
+      });
+      return;
+    }
+
+    const accountsForEmail = db.users.filter((u) => u.email === cleanEmail);
+    if (accountsForEmail.length >= 3) {
+      res.status(409).json({
+        error: 'Este correo ya alcanzó el máximo permitido de 3 cuentas registradas.',
+      });
       return;
     }
 
@@ -258,37 +309,114 @@ async function startServer() {
     db.users.push(newUser);
     writeDb(db);
 
+    const persistent = rememberSession !== false;
+    const session = createPersistentSession(newUser.id, persistent);
+    setSessionCookie(res, session.rawToken, session.maxAgeSeconds, session.rememberMe);
     const token = signToken(newUser.id, newUser.email);
+
     res.status(201).json({
       token,
       user: toPublicUser(newUser),
     });
   });
 
-  // Auth: Login
+  // Auth: Login (supports unique username OR email, with multi-account disambiguation up to 3/email)
   app.post('/api/auth/login', (req, res) => {
-    const { email, password } = req.body ?? {};
-    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    if (!cleanEmail || typeof password !== 'string') {
-      res.status(400).json({ error: 'Ingresa correo y contraseña.' });
+    const { identifier, email, username, accountId, password, rememberSession } = req.body ?? {};
+    const rawIdentifier =
+      typeof identifier === 'string' && identifier.trim()
+        ? identifier.trim()
+        : typeof email === 'string' && email.trim()
+          ? email.trim()
+          : typeof username === 'string'
+            ? username.trim()
+            : '';
+
+    if (!rawIdentifier || typeof password !== 'string' || !password) {
+      res.status(400).json({ error: 'Ingresa tu usuario o correo y tu contraseña.' });
       return;
     }
 
     const db = readDb();
-    const user = db.users.find((u) => u.email === cleanEmail);
-    if (!user || !verifyPassword(password, user.passwordHash)) {
-      res.status(401).json({ error: 'Correo o contraseña incorrectos.' });
+    const isEmailInput = rawIdentifier.includes('@');
+    const candidates = isEmailInput
+      ? db.users.filter((u) => u.email === rawIdentifier.toLowerCase())
+      : db.users.filter(
+          (u) => normalizeUsernameKey(u.username) === normalizeUsernameKey(rawIdentifier)
+        );
+
+    const verifiedMatches = candidates.filter((u) => verifyPassword(password, u.passwordHash));
+    if (verifiedMatches.length === 0) {
+      res.status(401).json({ error: 'Usuario, correo o contraseña incorrectos.' });
       return;
     }
 
-    const token = signToken(user.id, user.email);
+    let chosenUser = verifiedMatches[0];
+    if (verifiedMatches.length > 1) {
+      if (typeof accountId === 'string' && accountId.trim()) {
+        const specific = verifiedMatches.find((u) => u.id === accountId.trim());
+        if (!specific) {
+          res.status(401).json({ error: 'La cuenta seleccionada no coincide con las credenciales.' });
+          return;
+        }
+        chosenUser = specific;
+      } else {
+        res.json({
+          requiresAccountSelection: true,
+          accounts: verifiedMatches.map((u) => ({
+            id: u.id,
+            username: u.username,
+            occupation: u.occupation,
+            avatarUrl: u.avatarUrl,
+          })),
+        });
+        return;
+      }
+    }
+
+    const persistent = rememberSession !== false;
+    const session = createPersistentSession(chosenUser.id, persistent);
+    setSessionCookie(res, session.rawToken, session.maxAgeSeconds, session.rememberMe);
+    const token = signToken(chosenUser.id, chosenUser.email);
+
     res.json({
       token,
-      user: toPublicUser(user),
+      user: toPublicUser(chosenUser),
     });
   });
 
-  // Auth: Current session
+  // Auth: Silent SPA session check via HttpOnly cookie or Bearer
+  app.get('/api/auth/session', optionalAuth, (req: AuthenticatedRequest, res) => {
+    if (!req.auth?.userId) {
+      res.json({ authenticated: false, user: null, token: null });
+      return;
+    }
+    const db = readDb();
+    const user = db.users.find((u) => u.id === req.auth?.userId);
+    if (!user) {
+      clearSessionCookie(res);
+      res.json({ authenticated: false, user: null, token: null });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      user: toPublicUser(user),
+      token: signToken(user.id, user.email),
+    });
+  });
+
+  // Auth: Logout (revokes server session + clears HttpOnly cookie)
+  app.post('/api/auth/logout', (req, res) => {
+    if (req.headers.cookie && !hasSafeOriginOrCustomHeader(req)) {
+      res.status(403).json({ error: 'Solicitud bloqueada por verificación de origen.' });
+      return;
+    }
+    revokeSessionFromRequest(req);
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
+
+  // Auth: Current session (strictly protected)
   app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res) => {
     const db = readDb();
     const user = db.users.find((u) => u.id === req.auth?.userId);
@@ -374,8 +502,23 @@ async function startServer() {
     }
 
     const current = db.users[userIndex];
-    if (typeof username === 'string' && username.trim().length >= 2) {
-      current.username = username.trim().slice(0, 40);
+    if (typeof username === 'string') {
+      const nextName = username.trim().replace(/\s+/g, ' ');
+      if (nextName.length < 2 || nextName.length > 40) {
+        res.status(400).json({ error: 'El nombre de usuario debe tener entre 2 y 40 caracteres.' });
+        return;
+      }
+      const nextKey = normalizeUsernameKey(nextName);
+      if (
+        nextKey === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username) ||
+        db.users.some((u) => u.id !== current.id && normalizeUsernameKey(u.username) === nextKey)
+      ) {
+        res.status(409).json({
+          error: 'Ese nombre de usuario ya pertenece a otra cuenta. Elige otro nombre único.',
+        });
+        return;
+      }
+      current.username = nextName;
     }
     if (VALID_AGE_GROUPS.has(ageGroup)) {
       current.ageGroup = ageGroup;
@@ -435,6 +578,59 @@ async function startServer() {
     }
 
     db.users[userIndex] = current;
+
+    // Keep authored publications and comments synchronized with the unique updated profile
+    db.publications = db.publications.map((p) =>
+      p.authorId === current.id
+        ? {
+            ...p,
+            authorName: current.username,
+            authorOccupation: current.occupation,
+            authorOccupations: current.occupations,
+            authorAvatar: current.avatarUrl,
+            authorAvatarAdjust: current.avatarAdjust,
+            authorFrame: current.avatarFrame,
+            authorFramePrimary: current.frameColorPrimary,
+            authorFrameSecondary: current.frameColorSecondary,
+            authorCustomFrameRecipe: current.customFrameRecipe,
+            authorBannerUrl: current.bannerUrl,
+            authorBannerKind: current.bannerKind,
+            authorBannerColor: current.bannerColor,
+            authorBannerAdjust: current.bannerAdjust,
+            authorBio: current.bio,
+            authorStatus: current.customStatus,
+          }
+        : p
+    );
+    db.comments = db.comments.map((c) =>
+      c.authorId === current.id
+        ? {
+            ...c,
+            authorName: current.username,
+            authorOccupation: current.occupation,
+            authorAvatar: current.avatarUrl,
+            authorAvatarAdjust: current.avatarAdjust,
+            authorFrame: current.avatarFrame,
+            authorFramePrimary: current.frameColorPrimary,
+            authorFrameSecondary: current.frameColorSecondary,
+          }
+        : c
+    );
+    db.wallComments = db.wallComments.map((w) =>
+      w.authorId === current.id
+        ? {
+            ...w,
+            authorName: current.username,
+            authorOccupation: current.occupation,
+            authorAvatar: current.avatarUrl,
+            authorAvatarAdjust: current.avatarAdjust,
+            authorFrame: current.avatarFrame,
+            authorFramePrimary: current.frameColorPrimary,
+            authorFrameSecondary: current.frameColorSecondary,
+          }
+        : w
+    );
+
     writeDb(db);
     res.json({ user: toPublicUser(current) });
   });

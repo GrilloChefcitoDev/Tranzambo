@@ -11,11 +11,13 @@ import type {
 } from './types';
 import { ambientAudio, MUSIC_GENRES } from './utils/ambientMusic';
 import {
+  isAccountRemembered,
   isNonJsonApiResponse,
   isStaticPagesHost,
   loadStaticPublications,
   loadStaticRatedIdeas,
   loadStaticWallComments,
+  saveRememberedAccount,
   saveStaticPublications,
   saveStaticRatedIdeas,
   STATIC_SEED_IDEAS,
@@ -36,8 +38,6 @@ import { MusicSection } from './components/MusicSection';
 import { AuthModal } from './components/AuthModal';
 import { ProfileCardModal } from './components/ProfileCardModal';
 import { OnboardingTour } from './components/OnboardingTour';
-
-const EXPRESS_TOKEN_KEY = 'zaravia_express_token_v1';
 
 export default function App() {
   const [introOpen, setIntroOpen] = useState(true);
@@ -65,25 +65,10 @@ export default function App() {
 
   const voterKey = user?.id ?? guestVoterId;
 
-  // Restore session across reloads (both static GitHub Pages/Vercel & Express full-stack)
+  // Restore session across reloads (HttpOnly persisted session on Express, local demo session on static hosts)
   useEffect(() => {
-    const localSession = staticRestoreSession();
     if (isStaticPagesHost()) {
-      if (localSession) {
-        setUser(localSession.user);
-        setToken(localSession.token);
-      }
-      return;
-    }
-
-    let savedExpressToken: string | null = null;
-    try {
-      savedExpressToken = localStorage.getItem(EXPRESS_TOKEN_KEY);
-    } catch {
-      savedExpressToken = null;
-    }
-
-    if (!savedExpressToken) {
+      const localSession = staticRestoreSession();
       if (localSession) {
         setUser(localSession.user);
         setToken(localSession.token);
@@ -92,30 +77,30 @@ export default function App() {
     }
 
     let active = true;
-    fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${savedExpressToken}` },
+    fetch('/api/auth/session', {
+      credentials: 'include',
     })
       .then(async (res) => {
         if (!active) return;
         if (isNonJsonApiResponse(res)) {
+          const localSession = staticRestoreSession();
           if (localSession) {
             setUser(localSession.user);
             setToken(localSession.token);
           }
           return;
         }
-        if (!res.ok) {
-          localStorage.removeItem(EXPRESS_TOKEN_KEY);
-          return;
-        }
+        if (!res.ok) return;
         const data = await res.json();
-        if (data.user) {
+        if (data.authenticated && data.user && data.token) {
           setUser(data.user);
-          setToken(savedExpressToken);
+          setToken(data.token);
         }
       })
       .catch(() => {
-        if (localSession && active) {
+        if (!active) return;
+        const localSession = staticRestoreSession();
+        if (localSession) {
           setUser(localSession.user);
           setToken(localSession.token);
         }
@@ -178,17 +163,13 @@ export default function App() {
   function handleAuthenticated(loggedUser: UserProfile, sessionToken: string) {
     setUser(loggedUser);
     setToken(sessionToken);
-    try {
-      if (!sessionToken.startsWith('static-token-')) {
-        localStorage.setItem(EXPRESS_TOKEN_KEY, sessionToken);
-      }
-    } catch {
-      // ignore storage quota errors
-    }
   }
 
   function handleProfileUpdated(updated: UserProfile) {
     setUser(updated);
+    if (isAccountRemembered(updated.id)) {
+      saveRememberedAccount(updated);
+    }
     // Reflect edited frame, colors, crop and roles on user's publications & wall comments immediately
     setPublications((prev) => {
       const next = prev.map((p) =>
@@ -241,10 +222,12 @@ export default function App() {
     setUser(null);
     setToken(null);
     staticClearSession();
-    try {
-      localStorage.removeItem(EXPRESS_TOKEN_KEY);
-    } catch {
-      // ignore
+    if (!isStaticPagesHost()) {
+      void fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'ZaraviaApp' },
+      }).catch(() => {});
     }
   }
 

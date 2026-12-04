@@ -35,8 +35,18 @@ export interface StoredImprovementAudit extends ImprovementAudit {
   correctedRawDiskName?: string;
 }
 
+export interface StoredSession {
+  id: string;
+  tokenHash: string;
+  userId: string;
+  rememberMe: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
+
 export interface DatabaseSchema {
   users: StoredUser[];
+  sessions: StoredSession[];
   publications: Publication[];
   ratedIdeas: RatedIdeaRecord[];
   comments: PublicationComment[];
@@ -56,6 +66,7 @@ function sanitizeLegacyUrl(url: string | undefined, fallback: string): string {
 function createSeedData(): DatabaseSchema {
   return {
     users: [],
+    sessions: [],
     publications: [
       {
         id: 'pub-seed-1',
@@ -245,6 +256,16 @@ function ensureDb(): DatabaseSchema {
               customStatus: u.customStatus || '',
             };
           })
+        : [],
+      sessions: Array.isArray(parsed.sessions)
+        ? parsed.sessions.filter(
+            (s) =>
+              s &&
+              typeof s.tokenHash === 'string' &&
+              typeof s.userId === 'string' &&
+              typeof s.expiresAt === 'string' &&
+              Date.parse(s.expiresAt) > Date.now()
+          )
         : [],
       publications: Array.isArray(parsed.publications)
         ? parsed.publications.map((p) => ({

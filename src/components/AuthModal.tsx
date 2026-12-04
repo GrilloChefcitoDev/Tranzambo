@@ -1,6 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ArrowLeftRight,
+  BookmarkCheck,
+  BookmarkPlus,
   Camera,
   Check,
   Film,
@@ -9,6 +11,7 @@ import {
   RotateCcw,
   Sliders,
   Sparkles,
+  UserCheck,
   X,
   ZoomIn,
 } from 'lucide-react';
@@ -29,6 +32,7 @@ import {
   FRAME_COLOR_SWATCHES,
   getFrameDefinition,
   normalizeFrameId,
+  normalizeUsernameKey,
   parseMultiOccupations,
   resolveAssetUrl,
   resolveFrameColors,
@@ -40,11 +44,17 @@ import {
 import {
   buildStaticCustomFrameDesign,
   fileToCompactDataUrl,
+  isAccountRemembered,
   isNonJsonApiResponse,
   isStaticPagesHost,
+  loadRememberedAccounts,
+  removeRememberedAccount,
+  saveRememberedAccount,
+  staticCheckUsernameAvailability,
   staticLoginUser,
   staticRegisterUser,
   staticUpdateUserProfile,
+  type RememberedAccountHint,
 } from '../utils/staticFallback';
 import { AvatarBadge } from './AvatarBadge';
 
@@ -111,7 +121,21 @@ export function AuthModal({
   const [mode, setMode] = useState<'login' | 'register'>(user ? 'register' : 'login');
   const [username, setUsername] = useState(user?.username ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberUser, setRememberUser] = useState(true);
+  const [rememberSession, setRememberSession] = useState(true);
+  const [rememberedAccounts, setRememberedAccounts] = useState<RememberedAccountHint[]>(() =>
+    loadRememberedAccounts()
+  );
+  const [currentUserRemembered, setCurrentUserRemembered] = useState(false);
+  const [pendingAccountChoices, setPendingAccountChoices] = useState<
+    Array<{ id: string; username: string; occupation: string; avatarUrl: string }>
+  >([]);
+  const [usernameCheck, setUsernameCheck] = useState<{
+    status: 'idle' | 'checking' | 'ok' | 'taken';
+    message?: string;
+  }>({ status: 'idle' });
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(user?.ageGroup ?? 'teen');
 
   // Multi-occupation support
@@ -166,6 +190,11 @@ export function AuthModal({
       setSuccessMsg('');
       setPassword('');
       setFrameDesignError('');
+      setPendingAccountChoices([]);
+      setUsernameCheck({ status: 'idle' });
+      const savedHints = loadRememberedAccounts();
+      setRememberedAccounts(savedHints);
+
       if (user) {
         const parsedRoles =
           user.occupations && user.occupations.length > 0
@@ -190,7 +219,9 @@ export function AuthModal({
         setBannerKind(user.bannerKind || 'image');
         setBannerColor(user.bannerColor || '#2541B2');
         setBannerAdjust(user.bannerAdjust ?? DEFAULT_MEDIA_ADJUST);
+        setCurrentUserRemembered(isAccountRemembered(user.id, user.username));
       } else {
+        setLoginIdentifier((prev) => prev || savedHints[0]?.username || '');
         setSelectedRoles([]);
         setOccupationInput('');
         setAvatarUrl(ZARAVIA_DEFAULT_AVATAR);
@@ -205,9 +236,77 @@ export function AuthModal({
         setBannerKind('image');
         setBannerColor('#2541B2');
         setBannerAdjust(DEFAULT_MEDIA_ADJUST);
+        setCurrentUserRemembered(false);
       }
     }
   }, [isOpen, user]);
+
+  // Live username uniqueness verification during registration and profile editing
+  useEffect(() => {
+    if (!isOpen || (!user && mode !== 'register')) {
+      setUsernameCheck({ status: 'idle' });
+      return;
+    }
+    const clean = username.trim().replace(/\s+/g, ' ');
+    if (!clean) {
+      setUsernameCheck({ status: 'idle' });
+      return;
+    }
+    if (user && normalizeUsernameKey(clean) === normalizeUsernameKey(user.username)) {
+      setUsernameCheck({ status: 'idle' });
+      return;
+    }
+    if (clean.length < 2) {
+      setUsernameCheck({
+        status: 'taken',
+        message: 'Mínimo 2 caracteres.',
+      });
+      return;
+    }
+
+    let active = true;
+    setUsernameCheck({ status: 'checking' });
+
+    const timer = window.setTimeout(async () => {
+      try {
+        if (isStaticPagesHost()) {
+          const check = staticCheckUsernameAvailability(clean, user?.id);
+          if (!active) return;
+          setUsernameCheck({
+            status: check.available ? 'ok' : 'taken',
+            message: check.available ? 'Nombre único disponible ✓' : check.reason,
+          });
+          return;
+        }
+
+        const qs = new URLSearchParams({ username: clean });
+        if (user?.id) qs.set('excludeUserId', user.id);
+        const res = await fetch(`/api/auth/check-username?${qs.toString()}`);
+        if (!active) return;
+        if (isNonJsonApiResponse(res) || !res.ok) {
+          const check = staticCheckUsernameAvailability(clean, user?.id);
+          setUsernameCheck({
+            status: check.available ? 'ok' : 'taken',
+            message: check.available ? 'Nombre único disponible ✓' : check.reason,
+          });
+          return;
+        }
+        const data = (await res.json()) as { available: boolean; reason?: string };
+        setUsernameCheck({
+          status: data.available ? 'ok' : 'taken',
+          message: data.available ? 'Nombre único disponible ✓' : data.reason,
+        });
+      } catch {
+        if (!active) return;
+        setUsernameCheck({ status: 'idle' });
+      }
+    }, 260);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, mode, user, username]);
 
   if (!isOpen) return null;
 
@@ -384,10 +483,100 @@ export function AuthModal({
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function performLogin(accountId?: string) {
     setError('');
     setSuccessMsg('');
+    setLoading(true);
+    try {
+      const cleanId = loginIdentifier.trim();
+      if (!cleanId || !password) {
+        throw new Error('Ingresa tu nombre de usuario o correo y tu contraseña.');
+      }
+
+      const finishLogin = (loggedUser: UserProfile, sessionToken: string) => {
+        if (rememberUser) {
+          setRememberedAccounts(saveRememberedAccount(loggedUser));
+        }
+        onAuthenticated(loggedUser, sessionToken);
+        onClose();
+      };
+
+      if (isStaticPagesHost()) {
+        const result = await staticLoginUser(cleanId, password, accountId);
+        if ('requiresAccountSelection' in result) {
+          setPendingAccountChoices(result.accounts);
+          return;
+        }
+        finishLogin(result.user, result.token);
+        return;
+      }
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'ZaraviaApp',
+        },
+        body: JSON.stringify({
+          identifier: cleanId,
+          password,
+          accountId,
+          rememberSession,
+        }),
+      });
+
+      if (isNonJsonApiResponse(res)) {
+        const result = await staticLoginUser(cleanId, password, accountId);
+        if ('requiresAccountSelection' in result) {
+          setPendingAccountChoices(result.accounts);
+          return;
+        }
+        finishLogin(result.user, result.token);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo iniciar sesión.');
+      if (data.requiresAccountSelection && Array.isArray(data.accounts)) {
+        setPendingAccountChoices(data.accounts);
+        return;
+      }
+      finishLogin(data.user, data.token);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ocurrió un error al iniciar sesión.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleToggleRememberCurrentUser() {
+    if (!user) return;
+    if (currentUserRemembered) {
+      setRememberedAccounts(removeRememberedAccount(user.id));
+      setCurrentUserRemembered(false);
+      setSuccessMsg('Usuario quitado de la lista de acceso rápido de este navegador.');
+    } else {
+      setRememberedAccounts(saveRememberedAccount(user));
+      setCurrentUserRemembered(true);
+      setSuccessMsg(`Usuario "${user.username}" recordado: la próxima vez no tendrás que escribirlo.`);
+    }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!user && mode === 'login') {
+      await performLogin();
+      return;
+    }
+
+    setError('');
+    setSuccessMsg('');
+    if (usernameCheck.status === 'taken') {
+      setError(usernameCheck.message || 'Ese nombre de usuario ya está en uso.');
+      return;
+    }
+
     setLoading(true);
 
     const parsedRoles = parseMultiOccupations(occupationInput);
@@ -414,15 +603,20 @@ export function AuthModal({
             bannerColor,
             bannerAdjust,
           });
+          if (currentUserRemembered) {
+            setRememberedAccounts(saveRememberedAccount(updated));
+          }
           onProfileUpdated(updated);
-          setSuccessMsg('Perfil actualizado. Tu tarjeta, encuadre y marco dual ya se reflejan en todo Zaravia.');
+          setSuccessMsg('Perfil actualizado. Tu nombre único, tarjeta y marco dual ya se reflejan en todo Zaravia.');
           return;
         }
 
         const res = await fetch('/api/auth/profile', {
           method: 'PATCH',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
+            'X-Requested-With': 'ZaraviaApp',
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
@@ -463,40 +657,32 @@ export function AuthModal({
             bannerColor,
             bannerAdjust,
           });
+          if (currentUserRemembered) {
+            setRememberedAccounts(saveRememberedAccount(updated));
+          }
           onProfileUpdated(updated);
           setSuccessMsg('Perfil guardado localmente.');
           return;
         }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el perfil.');
+        if (currentUserRemembered) {
+          setRememberedAccounts(saveRememberedAccount(data.user));
+        }
         onProfileUpdated(data.user);
-        setSuccessMsg('Perfil actualizado. Tu tarjeta social y la ruleta ya reflejan los cambios.');
-      } else if (mode === 'login') {
-        if (isStaticPagesHost()) {
-          const result = await staticLoginUser(email, password);
-          onAuthenticated(result.user, result.token);
-          onClose();
-          return;
-        }
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
-        });
-        if (isNonJsonApiResponse(res)) {
-          const result = await staticLoginUser(email, password);
-          onAuthenticated(result.user, result.token);
-          onClose();
-          return;
-        }
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'No se pudo iniciar sesión.');
-        onAuthenticated(data.user, data.token);
-        onClose();
+        setSuccessMsg('Perfil actualizado. Tu nombre único, tarjeta social y la ruleta ya reflejan los cambios.');
       } else {
         if (!finalOccupationStr) {
           throw new Error('Selecciona o escribe al menos una labor, oficio o estudio.');
         }
+        const finishRegister = (createdUser: UserProfile, sessionToken: string) => {
+          if (rememberUser) {
+            setRememberedAccounts(saveRememberedAccount(createdUser));
+          }
+          onAuthenticated(createdUser, sessionToken);
+          onClose();
+        };
+
         if (isStaticPagesHost()) {
           const result = await staticRegisterUser({
             username,
@@ -518,13 +704,16 @@ export function AuthModal({
             bannerAdjust,
             customStatus,
           });
-          onAuthenticated(result.user, result.token);
-          onClose();
+          finishRegister(result.user, result.token);
           return;
         }
         const res = await fetch('/api/auth/register', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'ZaraviaApp',
+          },
           body: JSON.stringify({
             username,
             email,
@@ -544,6 +733,7 @@ export function AuthModal({
             bannerColor,
             bannerAdjust,
             customStatus,
+            rememberSession,
           }),
         });
         if (isNonJsonApiResponse(res)) {
@@ -567,14 +757,12 @@ export function AuthModal({
             bannerAdjust,
             customStatus,
           });
-          onAuthenticated(result.user, result.token);
-          onClose();
+          finishRegister(result.user, result.token);
           return;
         }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo completar el registro.');
-        onAuthenticated(data.user, data.token);
-        onClose();
+        finishRegister(data.user, data.token);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ocurrió un error inesperado.');
@@ -760,9 +948,19 @@ export function AuthModal({
           {(user || mode === 'register') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-username">
-                  Nombre artístico o de usuario
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="text-sm font-semibold text-[#121629]" htmlFor="auth-username">
+                    Nombre artístico o de usuario (único)
+                  </label>
+                  {usernameCheck.status === 'checking' && (
+                    <span className="text-[11px] text-[#475069]">Verificando...</span>
+                  )}
+                  {usernameCheck.status === 'ok' && (
+                    <span className="text-[11px] font-semibold text-[#0F8B7D]">
+                      {usernameCheck.message}
+                    </span>
+                  )}
+                </div>
                 <input
                   id="auth-username"
                   type="text"
@@ -770,8 +968,15 @@ export function AuthModal({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Ej. Solvanya, Mateo, Brisa..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border text-sm text-[#121629] ${
+                    usernameCheck.status === 'taken'
+                      ? 'border-rose-400 focus:ring-rose-400'
+                      : 'border-[#E2E6F0]'
+                  }`}
                 />
+                {usernameCheck.status === 'taken' && usernameCheck.message && (
+                  <p className="text-xs text-rose-700 mt-1 font-medium">{usernameCheck.message}</p>
+                )}
               </div>
 
               <div>
@@ -791,37 +996,226 @@ export function AuthModal({
             </div>
           )}
 
-          {!user && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-email">
-                  Correo electrónico
-                </label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="tu@correo.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
-                />
+          {!user && mode === 'login' && (
+            <div className="space-y-4">
+              {rememberedAccounts.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
+                  <p className="text-xs font-bold text-[#121629] inline-flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-[#0F8B7D]" />
+                    Usuarios recordados (toca uno para no escribirlo)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {rememberedAccounts.map((acc) => {
+                      const active =
+                        normalizeUsernameKey(loginIdentifier) === normalizeUsernameKey(acc.username);
+                      return (
+                        <div
+                          key={acc.id}
+                          className={`inline-flex items-center rounded-xl border transition-colors ${
+                            active
+                              ? 'bg-[#121629] text-white border-[#121629]'
+                              : 'bg-white text-[#121629] border-[#E2E6F0]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoginIdentifier(acc.username);
+                              setPendingAccountChoices([]);
+                              setError('');
+                            }}
+                            className="pl-2 pr-2.5 py-1.5 inline-flex items-center gap-2 text-xs font-semibold cursor-pointer"
+                          >
+                            <img
+                              src={resolveAssetUrl(acc.avatarUrl) || ZARAVIA_DEFAULT_AVATAR}
+                              alt=""
+                              className="w-5 h-5 rounded-full object-cover"
+                            />
+                            <span>{acc.username}</span>
+                          </button>
+                          <button
+                            type="button"
+                            title={`Olvidar a ${acc.username}`}
+                            onClick={() =>
+                              setRememberedAccounts(removeRememberedAccount(acc.id))
+                            }
+                            className={`pr-2 py-1.5 text-xs opacity-70 hover:opacity-100 cursor-pointer ${
+                              active ? 'text-slate-300' : 'text-[#475069]'
+                            }`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-identifier">
+                    Usuario o correo electrónico
+                  </label>
+                  <input
+                    id="auth-identifier"
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={loginIdentifier}
+                    onChange={(e) => {
+                      setLoginIdentifier(e.target.value);
+                      if (pendingAccountChoices.length > 0) setPendingAccountChoices([]);
+                    }}
+                    placeholder="Tu nombre único o tu@correo.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-password">
+                    Contraseña
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-password">
-                  Contraseña (mínimo 6 caracteres)
+              {pendingAccountChoices.length > 0 && (
+                <div className="p-4 rounded-xl bg-[#EEF2FF] border border-[#2541B2]/30 space-y-2.5">
+                  <p className="text-xs font-bold text-[#121629]">
+                    Este correo tiene varias cuentas vinculadas. Elige con cuál quieres entrar:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {pendingAccountChoices.map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        onClick={() => void performLogin(choice.id)}
+                        className="p-2.5 rounded-xl bg-white border border-[#E2E6F0] hover:border-[#2541B2] text-left flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <img
+                          src={resolveAssetUrl(choice.avatarUrl) || ZARAVIA_DEFAULT_AVATAR}
+                          alt=""
+                          className="w-8 h-8 rounded-full object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#121629] truncate">{choice.username}</p>
+                          <p className="text-[11px] text-[#475069] truncate">{choice.occupation}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+                <button
+                  type="button"
+                  onClick={() => setRememberUser((v) => !v)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    rememberUser
+                      ? 'bg-[#2541B2] text-white border-[#2541B2]'
+                      : 'bg-white text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                  }`}
+                >
+                  {rememberUser ? (
+                    <BookmarkCheck className="w-3.5 h-3.5" />
+                  ) : (
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                  )}
+                  {rememberUser ? 'Usuario recordado ✓' : 'Recordar usuario'}
+                </button>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberSession}
+                    onChange={(e) => setRememberSession(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                  />
+                  Mantener sesión iniciada al volver a entrar
                 </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
-                />
+              </div>
+            </div>
+          )}
+
+          {!user && mode === 'register' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-email">
+                    Correo electrónico (máximo 3 cuentas por correo)
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  />
+                  <p className="text-[11px] text-[#475069] mt-1">
+                    Puedes registrar hasta 3 cuentas distintas usando el mismo correo si cada una tiene un nombre único.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-password">
+                    Contraseña (mínimo 6 caracteres)
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+                <button
+                  type="button"
+                  onClick={() => setRememberUser((v) => !v)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    rememberUser
+                      ? 'bg-[#2541B2] text-white border-[#2541B2]'
+                      : 'bg-white text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                  }`}
+                >
+                  {rememberUser ? (
+                    <BookmarkCheck className="w-3.5 h-3.5" />
+                  ) : (
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                  )}
+                  {rememberUser ? 'Recordar usuario ✓' : 'Recordar usuario'}
+                </button>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberSession}
+                    onChange={(e) => setRememberSession(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                  />
+                  Mantener sesión iniciada al volver a entrar
+                </label>
               </div>
             </div>
           )}
@@ -1457,23 +1851,41 @@ export function AuthModal({
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             {user ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onLogout();
-                  onClose();
-                }}
-                className="px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-              >
-                Cerrar sesión
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleRememberCurrentUser}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                    currentUserRemembered
+                      ? 'bg-[#2541B2] text-white border-[#2541B2]'
+                      : 'bg-[#F6F7FB] text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                  }`}
+                >
+                  {currentUserRemembered ? (
+                    <BookmarkCheck className="w-3.5 h-3.5" />
+                  ) : (
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                  )}
+                  {currentUserRemembered ? 'Usuario recordado ✓' : 'Recordar usuario'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogout();
+                    onClose();
+                  }}
+                  className="px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                >
+                  Cerrar sesión
+                </button>
+              </div>
             ) : (
               <span />
             )}
 
             <button
               type="submit"
-              disabled={loading || uploadingMedia}
+              disabled={loading || uploadingMedia || usernameCheck.status === 'taken'}
               className="px-6 py-2.5 bg-[#E84E3C] hover:bg-[#D13B29] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
             >
               {loading

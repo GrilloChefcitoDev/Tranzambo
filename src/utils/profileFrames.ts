@@ -30,6 +30,10 @@ export function clampMediaAdjust(adj?: Partial<MediaAdjust> | null): MediaAdjust
   return { scale, posX, posY };
 }
 
+export function normalizeUsernameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export const ZARAVIA_RESIDENT_STUDIO: AuthorIdentity = {
   id: 'zaravia-atelier',
   username: 'Solvanya Atelier',

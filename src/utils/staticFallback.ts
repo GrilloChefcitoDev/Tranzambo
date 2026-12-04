@@ -27,6 +27,7 @@ import {
   clampMediaAdjust,
   DEFAULT_MEDIA_ADJUST,
   normalizeFrameId,
+  normalizeUsernameKey,
   parseMultiOccupations,
   resolveFrameColors,
   ZARAVIA_ALT_AVATAR_1,
@@ -539,6 +540,83 @@ export async function fileToCompactDataUrl(file: File, maxDim = 512): Promise<st
   });
 }
 
+const REMEMBERED_ACCOUNTS_KEY = 'zaravia_remembered_accounts_v1';
+
+export interface RememberedAccountHint {
+  id: string;
+  username: string;
+  email: string;
+  avatarUrl: string;
+}
+
+export function loadRememberedAccounts(): RememberedAccountHint[] {
+  const list = readJsonStore<RememberedAccountHint[]>(REMEMBERED_ACCOUNTS_KEY, []);
+  return Array.isArray(list)
+    ? list.filter((a) => a && typeof a.username === 'string' && a.username.trim().length >= 2)
+    : [];
+}
+
+export function saveRememberedAccount(
+  user: Pick<UserProfile, 'id' | 'username' | 'email' | 'avatarUrl'>
+): RememberedAccountHint[] {
+  const current = loadRememberedAccounts();
+  const key = normalizeUsernameKey(user.username);
+  const filtered = current.filter(
+    (item) => item.id !== user.id && normalizeUsernameKey(item.username) !== key
+  );
+  const next: RememberedAccountHint[] = [
+    {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      avatarUrl: user.avatarUrl || ZARAVIA_DEFAULT_AVATAR,
+    },
+    ...filtered,
+  ].slice(0, 6);
+  writeJsonStore(REMEMBERED_ACCOUNTS_KEY, next);
+  return next;
+}
+
+export function removeRememberedAccount(idOrUsername: string): RememberedAccountHint[] {
+  const current = loadRememberedAccounts();
+  const targetKey = normalizeUsernameKey(idOrUsername);
+  const next = current.filter(
+    (item) => item.id !== idOrUsername && normalizeUsernameKey(item.username) !== targetKey
+  );
+  writeJsonStore(REMEMBERED_ACCOUNTS_KEY, next);
+  return next;
+}
+
+export function isAccountRemembered(userId?: string | null, username?: string | null): boolean {
+  const current = loadRememberedAccounts();
+  const nameKey = username ? normalizeUsernameKey(username) : '';
+  return current.some(
+    (item) => (userId && item.id === userId) || (nameKey && normalizeUsernameKey(item.username) === nameKey)
+  );
+}
+
+export function staticCheckUsernameAvailability(
+  username: string,
+  excludeUserId?: string
+): { available: boolean; reason?: string } {
+  const clean = username.trim().replace(/\s+/g, ' ');
+  if (clean.length < 2 || clean.length > 40) {
+    return { available: false, reason: 'El nombre debe tener entre 2 y 40 caracteres.' };
+  }
+  const key = normalizeUsernameKey(clean);
+  if (key === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username)) {
+    return { available: false, reason: 'Ese nombre pertenece al estudio oficial de Zaravia.' };
+  }
+  const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
+  const taken = accounts.some(
+    (a) => a.profile.id !== excludeUserId && normalizeUsernameKey(a.profile.username) === key
+  );
+  if (taken) {
+    return { available: false, reason: 'Ese nombre de usuario ya está ocupado. Elige otro distinto.' };
+  }
+  return { available: true };
+}
+
 export async function staticRegisterUser(payload: {
   username: string;
   email: string;
@@ -560,15 +638,15 @@ export async function staticRegisterUser(payload: {
   customStatus: string;
 }): Promise<{ user: UserProfile; token: string }> {
   const cleanEmail = payload.email.trim().toLowerCase();
-  const cleanUsername = payload.username.trim();
+  const cleanUsername = payload.username.trim().replace(/\s+/g, ' ');
   const occupations =
     payload.occupations && payload.occupations.length > 0
       ? payload.occupations
       : parseMultiOccupations(payload.occupation);
   const occupationStr = occupations.join(', ') || payload.occupation.trim();
 
-  if (!cleanUsername || cleanUsername.length < 2) {
-    throw new Error('El nombre de usuario debe tener al menos 2 caracteres.');
+  if (!cleanUsername || cleanUsername.length < 2 || cleanUsername.length > 40) {
+    throw new Error('El nombre de usuario debe tener entre 2 y 40 caracteres.');
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Ingresa un correo electrónico válido.');
@@ -581,8 +659,17 @@ export async function staticRegisterUser(payload: {
   }
 
   const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
-  if (accounts.some((a) => a.profile.email === cleanEmail)) {
-    throw new Error('Ya existe una cuenta registrada con ese correo.');
+  const usernameKey = normalizeUsernameKey(cleanUsername);
+  if (
+    usernameKey === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username) ||
+    accounts.some((a) => normalizeUsernameKey(a.profile.username) === usernameKey)
+  ) {
+    throw new Error('Ya existe una cuenta con ese nombre de usuario. Elige un nombre único.');
+  }
+
+  const sameEmailAccounts = accounts.filter((a) => a.profile.email === cleanEmail);
+  if (sameEmailAccounts.length >= 3) {
+    throw new Error('Este correo ya alcanzó el máximo permitido de 3 cuentas registradas.');
   }
 
   const frame = normalizeFrameId(payload.avatarFrame);
@@ -618,17 +705,61 @@ export async function staticRegisterUser(payload: {
   return { user: profile, token };
 }
 
-export async function staticLoginUser(email: string, password: string): Promise<{ user: UserProfile; token: string }> {
-  const cleanEmail = email.trim().toLowerCase();
+export type StaticLoginResult =
+  | { user: UserProfile; token: string }
+  | {
+      requiresAccountSelection: true;
+      accounts: Array<{ id: string; username: string; occupation: string; avatarUrl: string }>;
+    };
+
+export async function staticLoginUser(
+  identifier: string,
+  password: string,
+  accountId?: string
+): Promise<StaticLoginResult> {
+  const raw = identifier.trim();
   const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
-  const digest = await digestText(`${cleanEmail}::${password}`);
-  const match = accounts.find((a) => a.profile.email === cleanEmail && a.passwordDigest === digest);
-  if (!match) {
-    throw new Error('Correo o contraseña incorrectos.');
+  const isEmail = raw.includes('@');
+  const candidates = isEmail
+    ? accounts.filter((a) => a.profile.email === raw.toLowerCase())
+    : accounts.filter(
+        (a) => normalizeUsernameKey(a.profile.username) === normalizeUsernameKey(raw)
+      );
+
+  const verified: StaticStoredAccount[] = [];
+  for (const candidate of candidates) {
+    const digest = await digestText(`${candidate.profile.email}::${password}`);
+    if (candidate.passwordDigest === digest) {
+      verified.push(candidate);
+    }
   }
-  const token = `static-token-${match.profile.id}`;
-  writeJsonStore(STATIC_SESSION_KEY, { userId: match.profile.id, token });
-  return { user: match.profile, token };
+
+  if (verified.length === 0) {
+    throw new Error('Usuario, correo o contraseña incorrectos.');
+  }
+
+  let chosen = verified[0];
+  if (verified.length > 1) {
+    if (accountId) {
+      const exact = verified.find((v) => v.profile.id === accountId);
+      if (!exact) throw new Error('La cuenta seleccionada no coincide.');
+      chosen = exact;
+    } else {
+      return {
+        requiresAccountSelection: true,
+        accounts: verified.map((v) => ({
+          id: v.profile.id,
+          username: v.profile.username,
+          occupation: v.profile.occupation,
+          avatarUrl: v.profile.avatarUrl,
+        })),
+      };
+    }
+  }
+
+  const token = `static-token-${chosen.profile.id}`;
+  writeJsonStore(STATIC_SESSION_KEY, { userId: chosen.profile.id, token });
+  return { user: chosen.profile, token };
 }
 
 export function staticUpdateUserProfile(
@@ -640,6 +771,24 @@ export function staticUpdateUserProfile(
   const current = idx >= 0 ? accounts[idx].profile : null;
   if (!current) {
     throw new Error('Usuario no encontrado en la sesión local.');
+  }
+
+  let nextUsername = current.username;
+  if (typeof updates.username === 'string') {
+    const cleanName = updates.username.trim().replace(/\s+/g, ' ');
+    if (cleanName.length < 2 || cleanName.length > 40) {
+      throw new Error('El nombre de usuario debe tener entre 2 y 40 caracteres.');
+    }
+    const nameKey = normalizeUsernameKey(cleanName);
+    if (
+      nameKey === normalizeUsernameKey(ZARAVIA_RESIDENT_STUDIO.username) ||
+      accounts.some(
+        (a) => a.profile.id !== userId && normalizeUsernameKey(a.profile.username) === nameKey
+      )
+    ) {
+      throw new Error('Ese nombre de usuario ya pertenece a otra cuenta. Elige uno distinto.');
+    }
+    nextUsername = cleanName;
   }
 
   const occupations =
@@ -659,6 +808,7 @@ export function staticUpdateUserProfile(
   const next: UserProfile = {
     ...current,
     ...updates,
+    username: nextUsername,
     occupations,
     occupation:
       (occupations && occupations.length > 0 ? occupations.join(', ') : updates.occupation) ||
