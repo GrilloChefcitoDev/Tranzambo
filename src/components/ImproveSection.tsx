@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   FileCode2,
   Layers,
   ShieldCheck,
   Sparkles,
   UploadCloud,
+  Wand2,
   Wrench,
 } from 'lucide-react';
 import type {
@@ -22,6 +24,7 @@ import type {
 import {
   buildStaticFindingDeepDive,
   buildStaticImprovementAudit,
+  buildStaticRemediationZip,
   isStaticPagesHost,
 } from '../utils/staticFallback';
 
@@ -98,9 +101,22 @@ function mergeAudits(serverAudits: ImprovementAudit[], localAudits: ImprovementA
         deepDive: sf.deepDive || lf?.deepDive,
       };
     });
-    byId.set(srv.id, { ...srv, findings: mergedFindings });
+    byId.set(srv.id, {
+      ...srv,
+      remediation: srv.remediation || loc.remediation,
+      findings: mergedFindings,
+    });
   }
   return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function triggerFileDownload(url: string, filename: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 export function ImproveSection({
@@ -119,10 +135,16 @@ export function ImproveSection({
   const [activeAgentIdx, setActiveAgentIdx] = useState(0);
   const [scanError, setScanError] = useState('');
 
+  const [applyingFixesId, setApplyingFixesId] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState('');
+
   const [statusFilter, setStatusFilter] = useState<'all' | FindingStatus>('all');
   const [loadingDeepDiveId, setLoadingDeepDiveId] = useState<string | null>(null);
   const [expandedDeepDiveIds, setExpandedDeepDiveIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Keep references to uploaded browser files for static mode remediation
+  const uploadedFilesMapRef = useRef<Map<string, File>>(new Map());
 
   useEffect(() => {
     if (!prefilledIdea) return;
@@ -222,10 +244,13 @@ export function ImproveSection({
     }
 
     setScanError('');
+    setApplyError('');
     setScanning(true);
     setActiveAgentIdx(0);
 
     try {
+      const fileForStatic = projectFile;
+
       if (isStaticPagesHost()) {
         await new Promise((r) => setTimeout(r, 600));
         const fallbackAudit = buildStaticImprovementAudit({
@@ -233,6 +258,10 @@ export function ImproveSection({
           ideaText,
           fileName: projectFile?.name,
         });
+        if (fileForStatic) {
+          fallbackAudit.hasUploadedFile = true;
+          uploadedFilesMapRef.current.set(fallbackAudit.id, fileForStatic);
+        }
         commitAuditsUpdate((prev) => [fallbackAudit, ...prev]);
         setSelectedAuditId(fallbackAudit.id);
         setProjectFile(null);
@@ -259,6 +288,10 @@ export function ImproveSection({
           ideaText,
           fileName: projectFile?.name,
         });
+        if (fileForStatic) {
+          fallbackAudit.hasUploadedFile = true;
+          uploadedFilesMapRef.current.set(fallbackAudit.id, fileForStatic);
+        }
         commitAuditsUpdate((prev) => [fallbackAudit, ...prev]);
         setSelectedAuditId(fallbackAudit.id);
         setProjectFile(null);
@@ -272,6 +305,9 @@ export function ImproveSection({
       }
 
       const newAudit = data.audit as ImprovementAudit;
+      if (fileForStatic) {
+        uploadedFilesMapRef.current.set(newAudit.id, fileForStatic);
+      }
       commitAuditsUpdate((prev) => [newAudit, ...prev.filter((a) => a.id !== newAudit.id)]);
       setSelectedAuditId(newAudit.id);
       setProjectFile(null);
@@ -280,6 +316,75 @@ export function ImproveSection({
       setScanError(err instanceof Error ? err.message : 'Error al escanear tu proyecto.');
     } finally {
       setScanning(false);
+    }
+  }
+
+  async function handleGenerateFixesAndReturnZip(audit: ImprovementAudit) {
+    setApplyError('');
+    setApplyingFixesId(audit.id);
+
+    try {
+      const localFile = uploadedFilesMapRef.current.get(audit.id);
+
+      if (isStaticPagesHost() || (!audit.hasUploadedFile && localFile)) {
+        const remediation = await buildStaticRemediationZip(audit, localFile);
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === audit.id
+              ? {
+                  ...a,
+                  remediation,
+                  findings: a.findings.map((f) => ({ ...f, status: 'resuelto' })),
+                }
+              : a
+          )
+        );
+        triggerFileDownload(remediation.downloadUrl, remediation.downloadFileName);
+        return;
+      }
+
+      const res = await fetch(`/api/improve/${audit.id}/apply-fixes`, {
+        method: 'POST',
+      });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        const remediation = await buildStaticRemediationZip(audit, localFile);
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === audit.id
+              ? {
+                  ...a,
+                  remediation,
+                  findings: a.findings.map((f) => ({ ...f, status: 'resuelto' })),
+                }
+              : a
+          )
+        );
+        triggerFileDownload(remediation.downloadUrl, remediation.downloadFileName);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudieron generar las correcciones para el archivo.');
+      }
+
+      const updatedAudit = data.audit as ImprovementAudit;
+      commitAuditsUpdate((prev) =>
+        prev.map((a) => (a.id === updatedAudit.id ? updatedAudit : a))
+      );
+
+      if (updatedAudit.remediation?.downloadUrl) {
+        triggerFileDownload(
+          updatedAudit.remediation.downloadUrl,
+          updatedAudit.remediation.downloadFileName
+        );
+      }
+    } catch (err) {
+      setApplyError(err instanceof Error ? err.message : 'Error al generar el archivo corregido.');
+    } finally {
+      setApplyingFixesId(null);
     }
   }
 
@@ -378,6 +483,10 @@ export function ImproveSection({
     }
   }
 
+  const canGenerateCorrectedArchive = Boolean(
+    currentAudit && (currentAudit.hasUploadedFile || currentAudit.fileName)
+  );
+
   return (
     <section id="mejorar" className="py-12 sm:py-16 border-b border-[#E2E6F0] bg-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-10">
@@ -390,7 +499,7 @@ export function ImproveSection({
             Laboratorio para Mejorar Tu Idea o Proyecto
           </h2>
           <p className="text-base text-[#475069] mt-2">
-            Envía una idea vaga, código fuente, un archivo .zip o un boceto. Cinco subagentes detectan el formato, escanean exclusivamente mejoras necesarias (errores, diseño, estrategia e identidad) y verifican un prompt maestro para hacer despegar tu obra sin reescribirla desde cero.
+            Envía una idea vaga, código fuente, un archivo .zip o un boceto. Cinco subagentes detectan el formato, escanean mejoras necesarias (errores, diseño, estrategia e identidad), verifican un prompt maestro y, si subiste un archivo o .zip, pueden generar las correcciones aplicadas y devolverte el paquete listo.
           </p>
         </div>
 
@@ -551,35 +660,137 @@ export function ImproveSection({
         {currentAudit && (
           <div className="space-y-8 pt-4 border-t border-[#E2E6F0]">
             {/* Detection + Progress Summary Strip */}
-            <div className="bg-[#121629] text-white rounded-2xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
-                  <span className="font-semibold text-[#E89B26]">{currentAudit.detectedContentType}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{currentAudit.detectedLanguageOrMedium}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{currentAudit.maturityStage}</span>
+            <div className="bg-[#121629] text-white rounded-2xl p-6 sm:p-7 flex flex-col gap-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
+                    <span className="font-semibold text-[#E89B26]">{currentAudit.detectedContentType}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{currentAudit.detectedLanguageOrMedium}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{currentAudit.maturityStage}</span>
+                    {currentAudit.fileName && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Archivo: {currentAudit.fileName}</span>
+                      </>
+                    )}
+                  </div>
+                  <h3 className="font-display text-2xl font-extrabold">{currentAudit.title}</h3>
                 </div>
-                <h3 className="font-display text-2xl font-extrabold">{currentAudit.title}</h3>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-mono-tabular">
+                  <span className="inline-flex items-center gap-1.5 text-amber-300">
+                    <Clock className="w-4 h-4" />
+                    {statusCounts.pendiente} pendientes
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-sky-300">
+                    <Layers className="w-4 h-4" />
+                    {statusCounts.en_curso} en curso
+                  </span>
+                  <span className="text-slate-500" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                    <CheckCircle2 className="w-4 h-4" />
+                    {statusCounts.resuelto} resueltos
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-mono-tabular">
-                <span className="inline-flex items-center gap-1.5 text-amber-300">
-                  <Clock className="w-4 h-4" />
-                  {statusCounts.pendiente} pendientes
-                </span>
-                <span className="text-slate-500" aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1.5 text-sky-300">
-                  <Layers className="w-4 h-4" />
-                  {statusCounts.en_curso} en curso
-                </span>
-                <span className="text-slate-500" aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4" />
-                  {statusCounts.resuelto} resueltos
-                </span>
-              </div>
+              {/* Generate Corrections & Return Corrected File / ZIP Bar */}
+              {canGenerateCorrectedArchive && (
+                <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    ¿Quieres aplicar estas correcciones directamente sobre{' '}
+                    <span className="font-semibold text-white">{currentAudit.fileName}</span>{' '}
+                    y descargar el paquete corregido con el detalle de cambios?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateFixesAndReturnZip(currentAudit)}
+                    disabled={applyingFixesId === currentAudit.id}
+                    className="px-5 py-2.5 bg-[#E84E3C] hover:bg-[#D13B29] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Wand2 className={`w-4 h-4 ${applyingFixesId === currentAudit.id ? 'animate-spin' : ''}`} />
+                    {applyingFixesId === currentAudit.id
+                      ? 'Aplicando correcciones y empaquetando...'
+                      : currentAudit.remediation
+                        ? 'Regenerar corrección y devolver .zip'
+                        : 'Generar corrección y devolver archivo'}
+                  </button>
+                </div>
+              )}
             </div>
+
+            {applyError && (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+                {applyError}
+              </div>
+            )}
+
+            {/* Complete Remediation Feedback & Download Card */}
+            {currentAudit.remediation && (
+              <div className="bg-[#EEF7F5] border border-[#0F8B7D]/40 rounded-2xl p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0F8B7D]">
+                      Correcciones aplicadas y empaquetadas
+                    </p>
+                    <h4 className="font-display text-xl font-bold text-[#121629]">
+                      Resumen completo de cambios aplicados
+                    </h4>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <a
+                      href={currentAudit.remediation.downloadUrl}
+                      download={currentAudit.remediation.downloadFileName}
+                      className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <Download className="w-4 h-4" />
+                      Descargar .zip corregido
+                    </a>
+                    {currentAudit.remediation.rawDownloadUrl && (
+                      <a
+                        href={currentAudit.remediation.rawDownloadUrl}
+                        download={currentAudit.remediation.rawDownloadFileName}
+                        className="px-4 py-2.5 bg-white border border-[#0F8B7D]/40 hover:bg-[#F6F7FB] text-[#121629] text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
+                      >
+                        <Download className="w-4 h-4 text-[#0F8B7D]" />
+                        Descargar archivo suelto
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-sm text-[#121629] leading-relaxed bg-white p-4 rounded-xl border border-[#0F8B7D]/20">
+                  {currentAudit.remediation.appliedSummary}
+                </p>
+
+                {currentAudit.remediation.appliedChanges.length > 0 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {currentAudit.remediation.appliedChanges.map((ch, idx) => (
+                      <div
+                        key={`${ch.filePath}-${idx}`}
+                        className="p-4 rounded-xl bg-white border border-[#E2E6F0] space-y-1.5"
+                      >
+                        <p className="font-mono-tabular text-xs font-bold text-[#2541B2] truncate">
+                          {ch.filePath}
+                        </p>
+                        <p className="text-xs sm:text-sm text-[#121629] leading-relaxed">
+                          {ch.summaryOfChanges}
+                        </p>
+                        {ch.fixedIssues.length > 0 && (
+                          <p className="text-xs text-[#0F8B7D]">
+                            Atendido: {ch.fixedIssues.join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Feedback + Verified Master Prompt */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -699,7 +910,6 @@ export function ImproveSection({
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-2 flex-1 min-w-0">
-                          {/* Clean text metadata without decorative pill boxes */}
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069]">
                             <span className="font-semibold text-[#2541B2]">{finding.agentName}</span>
                             <span aria-hidden="true">·</span>

@@ -572,3 +572,347 @@ export async function generateFindingDeepDive(
 
   throw new QuotaOrAuthError(500, 'No se pudo generar la explicación detallada del hallazgo.');
 }
+
+function isSafeArchiveEntryPath(entryPath: string): boolean {
+  if (!entryPath || entryPath.includes('\\') || entryPath.startsWith('/')) return false;
+  const normalized = path.posix.normalize(entryPath);
+  if (
+    normalized === '.' ||
+    normalized.startsWith('..') ||
+    path.posix.isAbsolute(normalized) ||
+    normalized.includes('node_modules/') ||
+    normalized.includes('.git/')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function buildChangelogMarkdown(params: {
+  audit: ImprovementAudit;
+  appliedSummary: string;
+  appliedChanges: Array<{ filePath: string; summaryOfChanges: string; fixedIssues: string[] }>;
+}): string {
+  const lines: string[] = [
+    `# Correcciones aplicadas por Zaravia — ${params.audit.title}`,
+    '',
+    `Fecha: ${new Date().toISOString()}`,
+    `Tipo detectado: ${params.audit.detectedContentType} (${params.audit.detectedLanguageOrMedium})`,
+    '',
+    '## Resumen general de cambios',
+    params.appliedSummary,
+    '',
+    '## Detalle por archivo',
+  ];
+
+  for (const ch of params.appliedChanges) {
+    lines.push(`### ${ch.filePath}`);
+    lines.push(ch.summaryOfChanges);
+    if (ch.fixedIssues.length > 0) {
+      lines.push('');
+      lines.push('Hallazgos atendidos:');
+      for (const issue of ch.fixedIssues) {
+        lines.push(`- ${issue}`);
+      }
+    }
+    lines.push('');
+  }
+
+  lines.push('## Prompt maestro verificado');
+  lines.push('```');
+  lines.push(params.audit.verifiedMasterPrompt);
+  lines.push('```');
+  return lines.join('\n');
+}
+
+export async function applyCorrectionsToUploadedFile(params: {
+  audit: ImprovementAudit;
+  sourceBuffer: Buffer;
+  originalFileName: string;
+  improverFilesDir: string;
+}): Promise<{
+  remediation: import('../src/types.ts').RemediationResult;
+  correctedZipDiskName: string;
+  correctedRawDiskName?: string;
+  fixedFindingIds: string[];
+}> {
+  const fsMod = await import('node:fs');
+  if (!fsMod.existsSync(params.improverFilesDir)) {
+    fsMod.mkdirSync(params.improverFilesDir, { recursive: true });
+  }
+
+  const safeOriginalName = path.basename(params.originalFileName || 'proyecto').replace(/["\r\n]/g, '');
+  const ext = path.extname(safeOriginalName).toLowerCase();
+  const baseStem = path.basename(safeOriginalName, ext).replace(/[^a-zA-Z0-9._-]/g, '_') || 'proyecto';
+
+  const targetFindings =
+    params.audit.findings.filter((f) => f.status !== 'resuelto').length > 0
+      ? params.audit.findings.filter((f) => f.status !== 'resuelto')
+      : params.audit.findings;
+
+  const isZip = ext === '.zip';
+  const isSingleText = TEXT_EXTENSIONS.has(ext);
+
+  let appliedSummary = '';
+  let appliedChanges: Array<{ filePath: string; summaryOfChanges: string; fixedIssues: string[] }> = [];
+  let fixedFindingIds: string[] = [];
+  let outputZipBuffer: Buffer;
+  let correctedRawDiskName: string | undefined;
+
+  if (isZip || isSingleText) {
+    const editableFiles: Array<{ path: string; content: string }> = [];
+    let loadedZip: JSZip | null = null;
+
+    if (isZip) {
+      loadedZip = await JSZip.loadAsync(params.sourceBuffer);
+      let totalChars = 0;
+      const maxChars = 95000;
+      for (const [entryPath, entry] of Object.entries(loadedZip.files)) {
+        if (entry.dir || !isSafeArchiveEntryPath(entryPath)) continue;
+        const entryExt = path.posix.extname(entryPath).toLowerCase();
+        if (TEXT_EXTENSIONS.has(entryExt) && editableFiles.length < 14 && totalChars < maxChars) {
+          const text = await entry.async('string');
+          const sliced = text.slice(0, 16000);
+          editableFiles.push({ path: path.posix.normalize(entryPath), content: sliced });
+          totalChars += sliced.length;
+        }
+      }
+    } else {
+      editableFiles.push({
+        path: safeOriginalName,
+        content: params.sourceBuffer.toString('utf8').slice(0, 80000),
+      });
+    }
+
+    if (editableFiles.length > 0) {
+      const ai = getAiClient();
+      const filesBlock = editableFiles
+        .map((f) => `=== ARCHIVO: ${f.path} ===\n${f.content}`)
+        .join('\n\n');
+
+      const findingsBlock = targetFindings
+        .map(
+          (f) =>
+            `- [${f.id}] (${f.severity} · ${f.category}) ${f.title}: ${f.summary} -> Recomendación: ${f.recommendation}`
+        )
+        .join('\n');
+
+      const remediationPrompt = [
+        'Eres el ingeniero principal de mantenimiento y diseño de Zaravia.',
+        'Tu tarea es APLICAR directamente las correcciones solicitadas a los archivos subidos por el usuario SIN destruir su identidad ni borrar funcionalidades existentes.',
+        '',
+        `Proyecto: ${params.audit.title} (${params.audit.detectedContentType} · ${params.audit.detectedLanguageOrMedium})`,
+        `Hallazgos a corregir:\n${findingsBlock}`,
+        '',
+        'Archivos disponibles para editar:',
+        filesBlock,
+        '',
+        'INSTRUCCIONES STRICTAS:',
+        '1. Devuelve código completo, válido y limpio dentro de "updatedFiles" únicamente para los archivos que necesiten modificación (conservando exactamente su "path" original).',
+        '2. En "appliedSummary" entrega un feedback completo en español explicando exactamente qué se corrigió, por qué mejora el proyecto y cómo quedó listo para ejecutarse o mantenerse.',
+        '3. En "appliedChanges" detalla archivo por archivo qué cambios aplicaste y qué problemas resolviste.',
+        '4. En "fixedFindingIds" incluye los IDs [fnd-...] de los hallazgos que quedaron resueltos con tus cambios.',
+      ].join('\n');
+
+      const remediationSchema = {
+        type: Type.OBJECT,
+        properties: {
+          appliedSummary: { type: Type.STRING },
+          fixedFindingIds: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          appliedChanges: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                filePath: { type: Type.STRING },
+                summaryOfChanges: { type: Type.STRING },
+                fixedIssues: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+              },
+              required: ['filePath', 'summaryOfChanges', 'fixedIssues'],
+            },
+          },
+          updatedFiles: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                path: { type: Type.STRING },
+                content: { type: Type.STRING },
+              },
+              required: ['path', 'content'],
+            },
+          },
+        },
+        required: ['appliedSummary', 'fixedFindingIds', 'appliedChanges', 'updatedFiles'],
+      };
+
+      type RemediationPayload = {
+        appliedSummary: string;
+        fixedFindingIds: string[];
+        appliedChanges: Array<{ filePath: string; summaryOfChanges: string; fixedIssues: string[] }>;
+        updatedFiles: Array<{ path: string; content: string }>;
+      };
+
+      let parsedResult: RemediationPayload | null = null;
+
+      for (const attempt of [
+        { model: 'gemini-4-neon', thinking: ThinkingLevel.LOW, delayMs: 0 },
+        { model: 'gemini-3.1-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 600 },
+      ]) {
+        if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+        try {
+          const res = await ai.models.generateContent({
+            model: attempt.model,
+            contents: remediationPrompt,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: remediationSchema,
+              thinkingConfig: { thinkingLevel: attempt.thinking },
+              maxOutputTokens: 8192,
+            },
+          });
+          const candidate = JSON.parse(extractJsonText(res.text ?? '{}')) as RemediationPayload;
+          if (
+            candidate &&
+            !looksCorruptedText(candidate.appliedSummary, 25) &&
+            Array.isArray(candidate.updatedFiles) &&
+            candidate.updatedFiles.length > 0
+          ) {
+            parsedResult = candidate;
+            break;
+          }
+          throw new Error(`Incomplete remediation payload from ${attempt.model}`);
+        } catch (err) {
+          const info = classifyError(err);
+          console.error(`[Zaravia ApplyFixes] ${attempt.model} failed:`, info.message);
+          if (info.isAuth) {
+            throw new QuotaOrAuthError(
+              403,
+              'La clave de Gemini API no es válida o no tiene permisos.'
+            );
+          }
+        }
+      }
+
+      if (!parsedResult) {
+        throw new QuotaOrAuthError(
+          500,
+          'No se pudieron aplicar las correcciones automáticas en este momento. Intenta de nuevo.'
+        );
+      }
+
+      appliedSummary = parsedResult.appliedSummary.trim();
+      appliedChanges = parsedResult.appliedChanges.slice(0, 20);
+      const validIds = new Set(params.audit.findings.map((f) => f.id));
+      fixedFindingIds = (parsedResult.fixedFindingIds || []).filter((id) => validIds.has(id));
+
+      const allowedPaths = new Set(editableFiles.map((e) => e.path));
+      const zipOut = loadedZip ?? new JSZip();
+
+      for (const updated of parsedResult.updatedFiles) {
+        const cleanPath = path.posix.normalize(updated.path || '');
+        if (!isSafeArchiveEntryPath(cleanPath)) continue;
+        // Only overwrite known editable paths from the uploaded file/archive
+        if (!allowedPaths.has(cleanPath)) continue;
+        zipOut.file(cleanPath, updated.content);
+        if (!isZip && cleanPath === safeOriginalName) {
+          const rawDisk = `fixed-raw-${crypto.randomUUID()}${ext}`;
+          const resolvedRaw = path.resolve(params.improverFilesDir, rawDisk);
+          if (resolvedRaw.startsWith(params.improverFilesDir + path.sep)) {
+            fsMod.writeFileSync(resolvedRaw, updated.content, 'utf8');
+            correctedRawDiskName = rawDisk;
+          }
+        }
+      }
+
+      zipOut.file(
+        'CORRECCIONES_ZARAVIA.md',
+        buildChangelogMarkdown({
+          audit: params.audit,
+          appliedSummary,
+          appliedChanges,
+        })
+      );
+      outputZipBuffer = await zipOut.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    } else {
+      // Zip contained no editable text files
+      const zipOut = loadedZip ?? new JSZip();
+      appliedSummary =
+        'El paquete .zip no contenía archivos de texto o código modificables directamente; se conservó intacto el contenido original y se incluyó la guía completa CORRECCIONES_ZARAVIA.md dentro del paquete.';
+      appliedChanges = [
+        {
+          filePath: 'CORRECCIONES_ZARAVIA.md',
+          summaryOfChanges:
+            'Se anexó el informe completo de hallazgos y el prompt verificado listo para aplicar sobre los recursos originales.',
+          fixedIssues: targetFindings.map((f) => f.title),
+        },
+      ];
+      zipOut.file(
+        'CORRECCIONES_ZARAVIA.md',
+        buildChangelogMarkdown({
+          audit: params.audit,
+          appliedSummary,
+          appliedChanges,
+        })
+      );
+      outputZipBuffer = await zipOut.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    }
+  } else {
+    // Non-text binary upload (image/audio/video): bundle original upload + structured remediation markdown into .zip
+    const zipOut = new JSZip();
+    zipOut.file(safeOriginalName, params.sourceBuffer);
+    appliedSummary = `El archivo "${safeOriginalName}" es multimedia/binario, por lo que se conservó íntegramente el archivo original dentro del paquete .zip junto con el documento CORRECCIONES_ZARAVIA.md que detalla los ajustes de diseño, identidad y estrategia detectados.`;
+    appliedChanges = [
+      {
+        filePath: safeOriginalName,
+        summaryOfChanges: 'Archivo original preservado sin pérdida de calidad.',
+        fixedIssues: [],
+      },
+      {
+        filePath: 'CORRECCIONES_ZARAVIA.md',
+        summaryOfChanges: 'Guía paso a paso con todas las correcciones recomendadas y prompt verificado.',
+        fixedIssues: targetFindings.map((f) => f.title),
+      },
+    ];
+    zipOut.file(
+      'CORRECCIONES_ZARAVIA.md',
+      buildChangelogMarkdown({
+        audit: params.audit,
+        appliedSummary,
+        appliedChanges,
+      })
+    );
+    outputZipBuffer = await zipOut.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  }
+
+  const correctedZipDiskName = `fixed-zip-${crypto.randomUUID()}.zip`;
+  const resolvedZipPath = path.resolve(params.improverFilesDir, correctedZipDiskName);
+  if (!resolvedZipPath.startsWith(params.improverFilesDir + path.sep)) {
+    throw new QuotaOrAuthError(500, 'Ruta de salida inválida.');
+  }
+  fsMod.writeFileSync(resolvedZipPath, outputZipBuffer);
+
+  const downloadFileName = `zaravia-corregido-${baseStem}.zip`;
+
+  return {
+    remediation: {
+      appliedSummary,
+      appliedChanges,
+      downloadUrl: `/api/improve/${params.audit.id}/download`,
+      downloadFileName,
+      rawDownloadUrl: correctedRawDiskName ? `/api/improve/${params.audit.id}/download?mode=raw` : undefined,
+      rawDownloadFileName: correctedRawDiskName ? `corregido-${safeOriginalName}` : undefined,
+      generatedAt: new Date().toISOString(),
+    },
+    correctedZipDiskName,
+    correctedRawDiskName,
+    fixedFindingIds,
+  };
+}
+

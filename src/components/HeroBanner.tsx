@@ -5,6 +5,7 @@ interface HeroBannerProps {
   onJumpToRoulette: () => void;
   onOpenAuth: () => void;
   onReplayIntro: () => void;
+  onStartTour: () => void;
   isLoggedIn: boolean;
 }
 
@@ -14,6 +15,7 @@ export function HeroBanner({
   onJumpToRoulette,
   onOpenAuth,
   onReplayIntro,
+  onStartTour,
   isLoggedIn,
 }: HeroBannerProps) {
   const [imgError, setImgError] = useState(false);
@@ -58,6 +60,14 @@ export function HeroBanner({
               >
                 <Play className="w-3.5 h-3.5" />
                 Ver intro
+              </button>
+              <button
+                type="button"
+                onClick={onStartTour}
+                className="px-4 py-3 text-[#2541B2] hover:text-[#121629] font-semibold text-sm rounded-xl hover:bg-[#F1F3F9] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                Ver tutorial
               </button>
             </div>
 

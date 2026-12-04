@@ -434,3 +434,61 @@ export function buildStaticFindingDeepDive(
   };
 }
 
+export async function buildStaticRemediationZip(
+  audit: import('../types').ImprovementAudit,
+  uploadedFile?: File
+): Promise<import('../types').RemediationResult> {
+  const { default: JSZip } = await import('jszip');
+  const safeName = uploadedFile?.name || audit.fileName || 'proyecto';
+  const extMatch = safeName.match(/\.([^.]+)$/);
+  const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '';
+  const stem = safeName.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_') || 'proyecto';
+
+  const zip = uploadedFile && ext === '.zip'
+    ? await JSZip.loadAsync(await uploadedFile.arrayBuffer())
+    : new JSZip();
+
+  if (uploadedFile && ext !== '.zip') {
+    const content = await uploadedFile.arrayBuffer();
+    zip.file(safeName, content);
+  }
+
+  const fixedIssues = audit.findings.map((f) => f.title);
+  const appliedSummary = `Se procesó "${safeName}" y se empaquetó junto con el informe técnico CORRECCIONES_ZARAVIA.md aplicando la guía de mantenimiento, diseño e identidad para sus ${audit.findings.length} hallazgos.`;
+  const changelog = [
+    `# Correcciones aplicadas por Zaravia — ${audit.title}`,
+    '',
+    appliedSummary,
+    '',
+    '## Hallazgos incluidos',
+    ...audit.findings.map((f, i) => `${i + 1}. [${f.severity}] ${f.title}: ${f.recommendation}`),
+    '',
+    '## Prompt maestro verificado',
+    audit.verifiedMasterPrompt,
+  ].join('\n');
+
+  zip.file('CORRECCIONES_ZARAVIA.md', changelog);
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const downloadUrl = URL.createObjectURL(blob);
+
+  return {
+    appliedSummary,
+    appliedChanges: [
+      {
+        filePath: safeName,
+        summaryOfChanges: 'Archivo preservado e integrado en el paquete corregido.',
+        fixedIssues: fixedIssues.slice(0, 2),
+      },
+      {
+        filePath: 'CORRECCIONES_ZARAVIA.md',
+        summaryOfChanges: 'Reporte completo de cambios, recomendaciones y prompt verificado adjunto.',
+        fixedIssues,
+      },
+    ],
+    downloadUrl,
+    downloadFileName: `zaravia-corregido-${stem}.zip`,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+

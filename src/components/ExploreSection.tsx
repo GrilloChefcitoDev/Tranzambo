@@ -7,6 +7,7 @@ interface ExploreSectionProps {
   ratedIdeas: RatedIdeaRecord[];
   publications: Publication[];
   voterKey: string;
+  highlightedId?: string | null;
   onRateIdeaRecord: (idea: RatedIdeaRecord, score: number) => Promise<void>;
   onJumpToCommunity: () => void;
 }
@@ -37,6 +38,7 @@ export function ExploreSection({
   ratedIdeas,
   publications,
   voterKey,
+  highlightedId,
   onRateIdeaRecord,
   onJumpToCommunity,
 }: ExploreSectionProps) {
@@ -117,7 +119,12 @@ export function ExploreSection({
               return (
                 <article
                   key={idea.id}
-                  className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 flex flex-col justify-between gap-5"
+                  id={`idea-${idea.id}`}
+                  className={`bg-[#F6F7FB] rounded-2xl p-6 flex flex-col justify-between gap-5 transition-all ${
+                    highlightedId === idea.id
+                      ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
+                      : 'border border-[#E2E6F0]'
+                  }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-4 mb-2">

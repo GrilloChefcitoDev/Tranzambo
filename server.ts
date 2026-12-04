@@ -12,9 +12,13 @@ import {
   verifyPassword,
   type AuthenticatedRequest,
 } from './server/auth.ts';
-import { readDb, toPublicUser, writeDb } from './server/db.ts';
+import { readDb, toPublicAudit, toPublicUser, writeDb, type StoredImprovementAudit } from './server/db.ts';
 import { generateMultiAgentRoulette, QuotaOrAuthError } from './server/agents.ts';
-import { analyzeWithSubagents, generateFindingDeepDive } from './server/improver.ts';
+import {
+  analyzeWithSubagents,
+  applyCorrectionsToUploadedFile,
+  generateFindingDeepDive,
+} from './server/improver.ts';
 import {
   MAYPOP_AVATAR_PATH,
   MAYPOP_BANNER_PATH,
@@ -30,8 +34,12 @@ import type {
 
 const PORT = 3000;
 const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+const IMPROVER_FILES_DIR = path.resolve(UPLOADS_DIR, 'improver');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+if (!fs.existsSync(IMPROVER_FILES_DIR)) {
+  fs.mkdirSync(IMPROVER_FILES_DIR, { recursive: true });
 }
 
 const ALLOWED_EXTENSIONS = new Set([
@@ -366,7 +374,9 @@ async function startServer() {
   // Multi-Subagent Idea & Project Improver
   app.get('/api/improve', (_req, res) => {
     const db = readDb();
-    const audits = [...db.improvementAudits].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const audits = [...db.improvementAudits]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(toPublicAudit);
     res.json({ audits });
   });
 
@@ -395,14 +405,32 @@ async function startServer() {
           file: filePayload,
         });
 
+        let sourceDiskName: string | undefined;
+        if (req.file) {
+          const ext = path.extname(req.file.originalname || '').toLowerCase();
+          const safeExt = IMPROVER_EXTENSIONS.has(ext) ? ext : '';
+          const candidateName = `src-${audit.id}-${crypto.randomUUID()}${safeExt}`;
+          const targetPath = path.resolve(IMPROVER_FILES_DIR, candidateName);
+          if (targetPath.startsWith(IMPROVER_FILES_DIR + path.sep)) {
+            fs.writeFileSync(targetPath, req.file.buffer);
+            sourceDiskName = candidateName;
+          }
+        }
+
+        const storedAudit: StoredImprovementAudit = {
+          ...audit,
+          sourceDiskName,
+          hasUploadedFile: Boolean(sourceDiskName),
+        };
+
         const db = readDb();
-        db.improvementAudits.unshift(audit);
+        db.improvementAudits.unshift(storedAudit);
         if (db.improvementAudits.length > 30) {
           db.improvementAudits = db.improvementAudits.slice(0, 30);
         }
         writeDb(db);
 
-        res.status(201).json({ audit });
+        res.status(201).json({ audit: toPublicAudit(storedAudit) });
       } catch (err) {
         if (err instanceof QuotaOrAuthError) {
           res.status(err.statusCode).json({ error: err.message });
@@ -413,6 +441,97 @@ async function startServer() {
         res.status(500).json({ error: message });
       }
     });
+  });
+
+  app.post('/api/improve/:auditId/apply-fixes', async (req, res) => {
+    try {
+      const { auditId } = req.params;
+      const db = readDb();
+      const audit = db.improvementAudits.find((a) => a.id === auditId);
+      if (!audit) {
+        res.status(404).json({ error: 'Análisis no encontrado.' });
+        return;
+      }
+
+      if (!audit.sourceDiskName) {
+        res.status(400).json({
+          error: 'Esta auditoría no tiene un archivo subido para parchear. Sube un archivo o paquete .zip primero.',
+        });
+        return;
+      }
+
+      const safeSourceName = path.basename(audit.sourceDiskName);
+      const resolvedSource = path.resolve(IMPROVER_FILES_DIR, safeSourceName);
+      if (!resolvedSource.startsWith(IMPROVER_FILES_DIR + path.sep) || !fs.existsSync(resolvedSource)) {
+        res.status(404).json({ error: 'El archivo original ya no está disponible en el servidor.' });
+        return;
+      }
+
+      const sourceBuffer = fs.readFileSync(resolvedSource);
+      const result = await applyCorrectionsToUploadedFile({
+        audit: toPublicAudit(audit),
+        sourceBuffer,
+        originalFileName: audit.fileName || safeSourceName,
+        improverFilesDir: IMPROVER_FILES_DIR,
+      });
+
+      audit.remediation = result.remediation;
+      audit.correctedZipDiskName = result.correctedZipDiskName;
+      audit.correctedRawDiskName = result.correctedRawDiskName;
+      if (result.fixedFindingIds.length > 0) {
+        const fixedSet = new Set(result.fixedFindingIds);
+        audit.findings = audit.findings.map((f) =>
+          fixedSet.has(f.id) ? { ...f, status: 'resuelto' } : f
+        );
+      }
+
+      writeDb(db);
+      res.json({ audit: toPublicAudit(audit) });
+    } catch (err) {
+      if (err instanceof QuotaOrAuthError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'No se pudieron aplicar las correcciones.';
+      console.error('Improver apply-fixes error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/improve/:auditId/download', (req, res) => {
+    const { auditId } = req.params;
+    const mode = req.query.mode === 'raw' ? 'raw' : 'zip';
+    const db = readDb();
+    const audit = db.improvementAudits.find((a) => a.id === auditId);
+    if (!audit || !audit.remediation) {
+      res.status(404).json({ error: 'Archivo corregido no encontrado.' });
+      return;
+    }
+
+    const diskFile = mode === 'raw' ? audit.correctedRawDiskName : audit.correctedZipDiskName;
+    if (!diskFile) {
+      res.status(404).json({ error: 'Formato de descarga no disponible.' });
+      return;
+    }
+
+    const safeDisk = path.basename(diskFile);
+    const resolved = path.resolve(IMPROVER_FILES_DIR, safeDisk);
+    if (!resolved.startsWith(IMPROVER_FILES_DIR + path.sep) || !fs.existsSync(resolved)) {
+      res.status(404).json({ error: 'El archivo corregido no existe en disco.' });
+      return;
+    }
+
+    const downloadName = path
+      .basename(
+        mode === 'raw'
+          ? audit.remediation.rawDownloadFileName || 'corregido.txt'
+          : audit.remediation.downloadFileName || 'zaravia-corregido.zip'
+      )
+      .replace(/["\r\n]/g, '');
+
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+    res.sendFile(resolved);
   });
 
   app.post('/api/improve/:auditId/findings/:findingId/detail', async (req, res) => {

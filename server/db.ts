@@ -17,13 +17,19 @@ export interface StoredUser extends UserProfile {
   passwordHash: string;
 }
 
+export interface StoredImprovementAudit extends ImprovementAudit {
+  sourceDiskName?: string;
+  correctedZipDiskName?: string;
+  correctedRawDiskName?: string;
+}
+
 export interface DatabaseSchema {
   users: StoredUser[];
   publications: Publication[];
   ratedIdeas: RatedIdeaRecord[];
   comments: PublicationComment[];
   wallComments: WallComment[];
-  improvementAudits: ImprovementAudit[];
+  improvementAudits: StoredImprovementAudit[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -246,3 +252,17 @@ export function toPublicUser(user: StoredUser): UserProfile {
     createdAt: user.createdAt,
   };
 }
+
+export function toPublicAudit(audit: StoredImprovementAudit): ImprovementAudit {
+  const {
+    sourceDiskName,
+    correctedZipDiskName: _zipDisk,
+    correctedRawDiskName: _rawDisk,
+    ...rest
+  } = audit;
+  return {
+    ...rest,
+    hasUploadedFile: Boolean(sourceDiskName),
+  };
+}
+

@@ -34,6 +34,7 @@ interface CommunitySectionProps {
   onWallCommentCreated: (comment: WallComment) => void;
   onSelectAuthor: (author: AuthorIdentity) => void;
   onOpenAuth: () => void;
+  highlightedId?: string | null;
 }
 
 const CATEGORIES = [
@@ -93,8 +94,15 @@ export function CommunitySection({
   onWallCommentCreated,
   onSelectAuthor,
   onOpenAuth,
+  highlightedId,
 }: CommunitySectionProps) {
   const [filterCat, setFilterCat] = useState('Todas');
+
+  useEffect(() => {
+    if (highlightedId && publications.some((p) => p.id === highlightedId)) {
+      setFilterCat('Todas');
+    }
+  }, [highlightedId, publications]);
 
   // Publish form state
   const [title, setTitle] = useState(prefilledIdea ? `Obra inspirada en "${prefilledIdea.randomName}"` : '');
@@ -544,7 +552,12 @@ export function CommunitySection({
               return (
                 <article
                   key={pub.id}
-                  className="bg-white border border-[#E2E6F0] rounded-2xl overflow-hidden flex flex-col justify-between"
+                  id={`pub-${pub.id}`}
+                  className={`bg-white rounded-2xl overflow-hidden flex flex-col justify-between transition-all ${
+                    highlightedId === pub.id
+                      ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
+                      : 'border border-[#E2E6F0]'
+                  }`}
                 >
                   <div>
                     {/* Media Slot */}
@@ -848,7 +861,15 @@ export function CommunitySection({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {wallComments.map((wc) => (
-              <div key={wc.id} className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+              <div
+                key={wc.id}
+                id={`wall-${wc.id}`}
+                className={`p-4 rounded-xl bg-[#F6F7FB] transition-all ${
+                  highlightedId === wc.id
+                    ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
+                    : 'border border-[#E2E6F0]'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() =>

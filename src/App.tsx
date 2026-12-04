@@ -13,7 +13,7 @@ import { ambientAudio, MUSIC_GENRES } from './utils/ambientMusic';
 import { MAYPOP_IDENTITY } from './utils/profileFrames';
 import { isStaticPagesHost, STATIC_SEED_IDEAS } from './utils/staticFallback';
 import { IntroSplash } from './components/IntroSplash';
-import { Header } from './components/Header';
+import { Header, type SearchJumpTarget } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import { RouletteSection } from './components/RouletteSection';
 import { ExploreSection } from './components/ExploreSection';
@@ -23,6 +23,7 @@ import { GamesSection } from './components/GamesSection';
 import { MusicSection } from './components/MusicSection';
 import { AuthModal } from './components/AuthModal';
 import { ProfileCardModal } from './components/ProfileCardModal';
+import { OnboardingTour } from './components/OnboardingTour';
 
 export default function App() {
   const [introOpen, setIntroOpen] = useState(true);
@@ -41,6 +42,8 @@ export default function App() {
   const [prefilledIdeaForImprove, setPrefilledIdeaForImprove] = useState<IdeaPackage | null>(null);
   const [ideaForWordSearch, setIdeaForWordSearch] = useState<IdeaPackage | null>(null);
   const [selectedAuthorProfile, setSelectedAuthorProfile] = useState<AuthorIdentity | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [highlightedSearchId, setHighlightedSearchId] = useState<string | null>(null);
 
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicGenre, setMusicGenre] = useState<MusicGenre>('lofi');
@@ -363,7 +366,63 @@ export default function App() {
   }
 
   const currentGenreLabel = MUSIC_GENRES.find((g) => g.id === musicGenre)?.name ?? 'Lo-Fi';
-  const finishIntro = useCallback(() => setIntroOpen(false), []);
+
+  const finishIntro = useCallback(() => {
+    setIntroOpen(false);
+    try {
+      if (!localStorage.getItem('zaravia_tour_seen_v1')) {
+        setTourOpen(true);
+      }
+    } catch {
+      setTourOpen(true);
+    }
+  }, []);
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem('zaravia_tour_seen_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function handleSelectSearchTarget(target: SearchJumpTarget) {
+    if (target.kind === 'theme') {
+      setSelectedThemeFilter(target.theme || 'Todos');
+      setHighlightedSearchId(null);
+      document.getElementById('explorar')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
+    if (target.kind === 'idea') {
+      setSelectedThemeFilter('Todos');
+      setHighlightedSearchId(target.id);
+      window.setTimeout(() => {
+        document.getElementById(`idea-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+      window.setTimeout(() => setHighlightedSearchId((cur) => (cur === target.id ? null : cur)), 4000);
+      return;
+    }
+
+    if (target.kind === 'publication') {
+      setSelectedThemeFilter('Todos');
+      setHighlightedSearchId(target.id);
+      window.setTimeout(() => {
+        document.getElementById(`pub-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+      window.setTimeout(() => setHighlightedSearchId((cur) => (cur === target.id ? null : cur)), 4000);
+      return;
+    }
+
+    if (target.kind === 'wall') {
+      setHighlightedSearchId(target.id);
+      window.setTimeout(() => {
+        document.getElementById(`wall-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+      window.setTimeout(() => setHighlightedSearchId((cur) => (cur === target.id ? null : cur)), 4000);
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7FB] text-[#121629]">
@@ -371,6 +430,10 @@ export default function App() {
 
       <Header
         user={user}
+        publications={publications}
+        ratedIdeas={ratedIdeas}
+        wallComments={wallComments}
+        onSelectSearchTarget={handleSelectSearchTarget}
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}
       />
@@ -382,6 +445,7 @@ export default function App() {
           }
           onOpenAuth={() => setAuthModalOpen(true)}
           onReplayIntro={() => setIntroOpen(true)}
+          onStartTour={() => setTourOpen(true)}
           isLoggedIn={Boolean(user)}
         />
 
@@ -402,6 +466,7 @@ export default function App() {
           ratedIdeas={ratedIdeas}
           publications={publications}
           voterKey={voterKey}
+          highlightedId={highlightedSearchId}
           onRateIdeaRecord={handleRateIdeaRecord}
           onJumpToCommunity={() =>
             document.getElementById('comunidad')?.scrollIntoView({ behavior: 'smooth' })
@@ -430,6 +495,7 @@ export default function App() {
           onWallCommentCreated={(c) => setWallComments((prev) => [c, ...prev])}
           onSelectAuthor={setSelectedAuthorProfile}
           onOpenAuth={() => setAuthModalOpen(true)}
+          highlightedId={highlightedSearchId}
         />
 
         <GamesSection rouletteIdeaForWordSearch={ideaForWordSearch} />
@@ -459,6 +525,13 @@ export default function App() {
             <a href="#comunidad" className="hover:text-white">Comunidad</a>
             <a href="#juegos" className="hover:text-white">Juegos</a>
             <a href="#musica" className="hover:text-white">Música</a>
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="text-white hover:underline cursor-pointer"
+            >
+              Ver tutorial
+            </button>
             <button
               type="button"
               onClick={() => setIntroOpen(true)}
@@ -498,6 +571,8 @@ export default function App() {
         profile={selectedAuthorProfile}
         onClose={() => setSelectedAuthorProfile(null)}
       />
+
+      <OnboardingTour isOpen={tourOpen} onClose={handleCloseTour} />
     </div>
   );
 }

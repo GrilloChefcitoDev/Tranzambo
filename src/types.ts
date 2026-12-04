@@ -178,11 +178,29 @@ export interface ImproverSubAgentReport {
   durationMs: number;
 }
 
+export interface AppliedFileChange {
+  filePath: string;
+  summaryOfChanges: string;
+  fixedIssues: string[];
+}
+
+export interface RemediationResult {
+  appliedSummary: string;
+  appliedChanges: AppliedFileChange[];
+  downloadUrl: string;
+  downloadFileName: string;
+  rawDownloadUrl?: string;
+  rawDownloadFileName?: string;
+  generatedAt: string;
+}
+
 export interface ImprovementAudit {
   id: string;
   title: string;
   inputPreview: string;
   fileName?: string;
+  hasUploadedFile?: boolean;
+  remediation?: RemediationResult;
   detectedContentType: string;
   detectedLanguageOrMedium: string;
   maturityStage: string;
@@ -194,3 +212,4 @@ export interface ImprovementAudit {
   subAgents: ImproverSubAgentReport[];
   createdAt: string;
 }
+
