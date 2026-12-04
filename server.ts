@@ -18,11 +18,18 @@ import {
   analyzeWithSubagents,
   applyCorrectionsToUploadedFile,
   generateFindingDeepDive,
+  reformulateImprovementVersion,
+  synthesizeCustomVersion,
 } from './server/improver.ts';
 import {
-  MAYPOP_AVATAR_PATH,
-  MAYPOP_BANNER_PATH,
+  clampMediaAdjust,
+  isValidHexColor,
   isValidSafeMediaUrl,
+  normalizeFrameId,
+  parseMultiOccupations,
+  resolveFrameColors,
+  ZARAVIA_DEFAULT_AVATAR,
+  ZARAVIA_DEFAULT_BANNER,
 } from './src/utils/profileFrames.ts';
 import type {
   AgeGroup,
@@ -30,6 +37,7 @@ import type {
   BannerKind,
   FindingStatus,
   MediaKind,
+  ReformulatePreset,
 } from './src/types.ts';
 
 const PORT = 3000;
@@ -61,9 +69,31 @@ const IMPROVER_EXTENSIONS = new Set([
   '.mp3', '.wav', '.ogg', '.m4a', '.mp4', '.webm', '.zip',
 ]);
 
-const VALID_FRAMES = new Set<AvatarFrameId>(['none', 'coral', 'gold', 'cobalt', 'emerald', 'prism']);
+const VALID_FRAMES = new Set<AvatarFrameId>([
+  'none',
+  'doble_corona',
+  'mariposa_prisma',
+  'eclipse_orbital',
+  'llama_forja',
+  'cristal_cyber',
+  'corona_laurel',
+  'onda_sonora',
+  'coral',
+  'gold',
+  'cobalt',
+  'emerald',
+  'prism',
+]);
 const VALID_BANNER_KINDS = new Set<BannerKind>(['color', 'image', 'gif', 'video']);
 const VALID_FINDING_STATUS = new Set<FindingStatus>(['pendiente', 'en_curso', 'resuelto']);
+const VALID_PRESETS = new Set<ReformulatePreset>([
+  'equilibrada',
+  'sorprendente',
+  'practica',
+  'breve',
+  'divertida',
+  'tecnica',
+]);
 
 function detectMediaKind(ext: string): MediaKind {
   const lower = ext.toLowerCase();
@@ -133,20 +163,41 @@ const VALID_AGE_GROUPS = new Set<AgeGroup>(['child', 'teen', 'adult', 'senior'])
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   // Auth: Register
   app.post('/api/auth/register', (req, res) => {
-    const { username, email, password, ageGroup, occupation, bio, avatarFrame, bannerColor, customStatus } = req.body ?? {};
+    const {
+      username,
+      email,
+      password,
+      ageGroup,
+      occupation,
+      occupations: bodyOccupations,
+      bio,
+      avatarUrl,
+      avatarAdjust,
+      avatarFrame,
+      frameColorPrimary,
+      frameColorSecondary,
+      bannerUrl,
+      bannerKind,
+      bannerColor,
+      bannerAdjust,
+      customStatus,
+    } = req.body ?? {};
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     const cleanUsername = typeof username === 'string' ? username.trim() : '';
-    const cleanOccupation = typeof occupation === 'string' ? occupation.trim() : '';
+    const parsedOccupations = Array.isArray(bodyOccupations)
+      ? bodyOccupations.map((o) => String(o).trim()).filter(Boolean).slice(0, 6)
+      : parseMultiOccupations(typeof occupation === 'string' ? occupation : '');
+    const cleanOccupation = parsedOccupations.join(', ') || (typeof occupation === 'string' ? occupation.trim() : '');
     const cleanBio = typeof bio === 'string' ? bio.trim().slice(0, 240) : '';
     const cleanStatus = typeof customStatus === 'string' ? customStatus.trim().slice(0, 80) : '';
     const validAge: AgeGroup = VALID_AGE_GROUPS.has(ageGroup) ? ageGroup : 'teen';
-    const validFrame: AvatarFrameId = VALID_FRAMES.has(avatarFrame) ? avatarFrame : 'coral';
-    const validBannerColor =
-      typeof bannerColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(bannerColor) ? bannerColor : '#2541B2';
+    const validFrame = normalizeFrameId(VALID_FRAMES.has(avatarFrame) ? avatarFrame : 'doble_corona');
+    const colors = resolveFrameColors(validFrame, frameColorPrimary, frameColorSecondary);
+    const validBannerColor = isValidHexColor(bannerColor) ? bannerColor : '#2541B2';
 
     if (!cleanUsername || cleanUsername.length < 2 || cleanUsername.length > 40) {
       res.status(400).json({ error: 'El nombre de usuario debe tener entre 2 y 40 caracteres.' });
@@ -161,7 +212,7 @@ async function startServer() {
       return;
     }
     if (!cleanOccupation) {
-      res.status(400).json({ error: 'Indica tu labor, oficio o estudio principal.' });
+      res.status(400).json({ error: 'Indica al menos una labor, oficio o estudio principal.' });
       return;
     }
 
@@ -177,13 +228,24 @@ async function startServer() {
       email: cleanEmail,
       passwordHash: hashPassword(password),
       ageGroup: validAge,
-      occupation: cleanOccupation.slice(0, 60),
+      occupation: cleanOccupation.slice(0, 140),
+      occupations: parsedOccupations,
       bio: cleanBio,
-      avatarUrl: MAYPOP_AVATAR_PATH,
+      avatarUrl:
+        typeof avatarUrl === 'string' && isValidSafeMediaUrl(avatarUrl)
+          ? avatarUrl.trim()
+          : ZARAVIA_DEFAULT_AVATAR,
+      avatarAdjust: clampMediaAdjust(avatarAdjust),
       avatarFrame: validFrame,
-      bannerUrl: MAYPOP_BANNER_PATH,
-      bannerKind: 'image' as BannerKind,
+      frameColorPrimary: colors.primary,
+      frameColorSecondary: colors.secondary,
+      bannerUrl:
+        typeof bannerUrl === 'string' && (bannerUrl === '' || isValidSafeMediaUrl(bannerUrl))
+          ? bannerUrl.trim()
+          : ZARAVIA_DEFAULT_BANNER,
+      bannerKind: VALID_BANNER_KINDS.has(bannerKind) ? bannerKind : ('image' as BannerKind),
       bannerColor: validBannerColor,
+      bannerAdjust: clampMediaAdjust(bannerAdjust),
       customStatus: cleanStatus,
       createdAt: new Date().toISOString(),
     };
@@ -232,7 +294,7 @@ async function startServer() {
     res.json({ user: toPublicUser(user) });
   });
 
-  // Auth: Upload Avatar and/or Banner (photo, GIF, or looping video)
+  // Auth: Upload Avatar and/or Banner
   app.post('/api/auth/profile-media', requireAuth, (req: AuthenticatedRequest, res) => {
     profileUpload.fields([
       { name: 'avatar', maxCount: 1 },
@@ -284,13 +346,18 @@ async function startServer() {
     const {
       ageGroup,
       occupation,
+      occupations: bodyOccupations,
       bio,
       username,
       avatarUrl,
+      avatarAdjust,
       avatarFrame,
+      frameColorPrimary,
+      frameColorSecondary,
       bannerUrl,
       bannerKind,
       bannerColor,
+      bannerAdjust,
       customStatus,
     } = req.body ?? {};
     const db = readDb();
@@ -307,8 +374,17 @@ async function startServer() {
     if (VALID_AGE_GROUPS.has(ageGroup)) {
       current.ageGroup = ageGroup;
     }
-    if (typeof occupation === 'string' && occupation.trim().length > 0) {
-      current.occupation = occupation.trim().slice(0, 60);
+    const parsedOccupations = Array.isArray(bodyOccupations)
+      ? bodyOccupations.map((o) => String(o).trim()).filter(Boolean).slice(0, 6)
+      : typeof occupation === 'string'
+        ? parseMultiOccupations(occupation)
+        : null;
+    if (parsedOccupations && parsedOccupations.length > 0) {
+      current.occupations = parsedOccupations;
+      current.occupation = parsedOccupations.join(', ').slice(0, 140);
+    } else if (typeof occupation === 'string' && occupation.trim().length > 0) {
+      current.occupation = occupation.trim().slice(0, 140);
+      current.occupations = parseMultiOccupations(current.occupation);
     }
     if (typeof bio === 'string') {
       current.bio = bio.trim().slice(0, 240);
@@ -317,19 +393,31 @@ async function startServer() {
       current.customStatus = customStatus.trim().slice(0, 80);
     }
     if (VALID_FRAMES.has(avatarFrame)) {
-      current.avatarFrame = avatarFrame;
+      current.avatarFrame = normalizeFrameId(avatarFrame);
+    }
+    if (isValidHexColor(frameColorPrimary)) {
+      current.frameColorPrimary = frameColorPrimary.trim();
+    }
+    if (isValidHexColor(frameColorSecondary)) {
+      current.frameColorSecondary = frameColorSecondary.trim();
     }
     if (VALID_BANNER_KINDS.has(bannerKind)) {
       current.bannerKind = bannerKind;
     }
-    if (typeof bannerColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(bannerColor)) {
-      current.bannerColor = bannerColor;
+    if (isValidHexColor(bannerColor)) {
+      current.bannerColor = bannerColor.trim();
     }
     if (typeof avatarUrl === 'string' && isValidSafeMediaUrl(avatarUrl)) {
       current.avatarUrl = avatarUrl.trim();
     }
+    if (avatarAdjust && typeof avatarAdjust === 'object') {
+      current.avatarAdjust = clampMediaAdjust(avatarAdjust);
+    }
     if (typeof bannerUrl === 'string' && (bannerUrl === '' || isValidSafeMediaUrl(bannerUrl))) {
       current.bannerUrl = bannerUrl.trim();
+    }
+    if (bannerAdjust && typeof bannerAdjust === 'object') {
+      current.bannerAdjust = clampMediaAdjust(bannerAdjust);
     }
 
     db.users[userIndex] = current;
@@ -345,7 +433,7 @@ async function startServer() {
 
       const requestedAge = req.body?.ageGroup;
       const requestedOccupation =
-        typeof req.body?.occupation === 'string' ? req.body.occupation.trim().slice(0, 60) : '';
+        typeof req.body?.occupation === 'string' ? req.body.occupation.trim().slice(0, 120) : '';
 
       const effectiveAge: AgeGroup = authedUser
         ? authedUser.ageGroup
@@ -441,6 +529,88 @@ async function startServer() {
         res.status(500).json({ error: message });
       }
     });
+  });
+
+  // Reformulate / Re-run Improvement with Quick Direction Presets
+  app.post('/api/improve/:auditId/reformulate', async (req, res) => {
+    try {
+      const { auditId } = req.params;
+      const rawPreset = req.body?.preset as ReformulatePreset;
+      const preset: ReformulatePreset = VALID_PRESETS.has(rawPreset) ? rawPreset : 'sorprendente';
+      const customNote =
+        typeof req.body?.customNote === 'string' ? req.body.customNote.trim().slice(0, 500) : '';
+
+      const db = readDb();
+      const audit = db.improvementAudits.find((a) => a.id === auditId);
+      if (!audit) {
+        res.status(404).json({ error: 'Análisis no encontrado.' });
+        return;
+      }
+
+      const nextSnapshot = await reformulateImprovementVersion({
+        audit: toPublicAudit(audit),
+        preset,
+        customNote,
+      });
+
+      audit.versions = [...(audit.versions ?? []), nextSnapshot];
+      writeDb(db);
+      res.json({ audit: toPublicAudit(audit), version: nextSnapshot });
+    } catch (err) {
+      if (err instanceof QuotaOrAuthError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'No se pudo reformular la propuesta.';
+      console.error('Improver reformulate error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Create Custom Non-Destructive Version from Selected Changes
+  app.post('/api/improve/:auditId/custom-version', async (req, res) => {
+    try {
+      const { auditId } = req.params;
+      const versionNumber = Number(req.body?.versionNumber);
+      const selectedChangeIds = Array.isArray(req.body?.selectedChangeIds)
+        ? req.body.selectedChangeIds.map((id: unknown) => String(id))
+        : [];
+      const customName =
+        typeof req.body?.customName === 'string' ? req.body.customName.trim().slice(0, 80) : '';
+      const customNote =
+        typeof req.body?.customNote === 'string' ? req.body.customNote.trim().slice(0, 500) : '';
+
+      const db = readDb();
+      const audit = db.improvementAudits.find((a) => a.id === auditId);
+      if (!audit) {
+        res.status(404).json({ error: 'Análisis no encontrado.' });
+        return;
+      }
+
+      const sourceVersion =
+        audit.versions?.find((v) => v.versionNumber === versionNumber) ??
+        audit.versions?.[audit.versions.length - 1];
+      if (!sourceVersion) {
+        res.status(400).json({ error: 'No hay una versión mejorada disponible para combinar.' });
+        return;
+      }
+
+      const customVersion = await synthesizeCustomVersion({
+        audit: toPublicAudit(audit),
+        sourceVersion,
+        selectedChangeIds,
+        customName,
+        customNote,
+      });
+
+      audit.customVersions = [customVersion, ...(audit.customVersions ?? [])].slice(0, 15);
+      writeDb(db);
+      res.json({ audit: toPublicAudit(audit), customVersion });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo crear la versión personalizada.';
+      console.error('Custom version error:', message);
+      res.status(500).json({ error: message });
+    }
   });
 
   app.post('/api/improve/:auditId/apply-fixes', async (req, res) => {
@@ -592,7 +762,7 @@ async function startServer() {
     res.json({ finding });
   });
 
-  // Safe Uploaded File Serving (never forces download on video/audio/images)
+  // Safe Uploaded File Serving
   app.get('/api/uploads/:filename', (req, res) => {
     const rawName = path.basename(req.params.filename || '');
     const resolved = path.resolve(UPLOADS_DIR, rawName);
@@ -627,7 +797,7 @@ async function startServer() {
     res.json({ publications: items });
   });
 
-  // Publications: Create (supports multipart file upload + optional Maypop publisher preset)
+  // Publications: Create (always uses the user's authentic Zaravia profile)
   app.post('/api/publications', requireAuth, (req: AuthenticatedRequest, res) => {
     upload.single('media')(req, res, (uploadErr) => {
       if (uploadErr) {
@@ -649,7 +819,6 @@ async function startServer() {
         typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 1200) : '';
       const ideaSummary =
         typeof req.body?.ideaSummary === 'string' ? req.body.ideaSummary.trim().slice(0, 400) : '';
-      const useMaypopIdentity = req.body?.useMaypopIdentity === 'true';
 
       let relatedThemes: string[] = ['Cultura'];
       if (typeof req.body?.relatedThemes === 'string' && req.body.relatedThemes.trim()) {
@@ -689,19 +858,25 @@ async function startServer() {
         mediaSize = req.file.size;
       }
 
+      const publicU = toPublicUser(user);
       const newPub = {
         id: `pub-${crypto.randomUUID()}`,
-        authorId: user.id,
-        authorName: useMaypopIdentity ? 'Maypop' : user.username,
-        authorOccupation: useMaypopIdentity ? 'Identidad creativa Maypop' : user.occupation,
-        authorAgeGroup: user.ageGroup,
-        authorAvatar: useMaypopIdentity ? MAYPOP_AVATAR_PATH : user.avatarUrl || MAYPOP_AVATAR_PATH,
-        authorFrame: user.avatarFrame || 'coral',
-        authorBannerUrl: useMaypopIdentity ? MAYPOP_BANNER_PATH : user.bannerUrl || MAYPOP_BANNER_PATH,
-        authorBannerKind: useMaypopIdentity ? ('image' as BannerKind) : user.bannerKind || 'image',
-        authorBannerColor: user.bannerColor || '#2541B2',
-        authorBio: user.bio || '',
-        authorStatus: user.customStatus || '',
+        authorId: publicU.id,
+        authorName: publicU.username,
+        authorOccupation: publicU.occupation,
+        authorOccupations: publicU.occupations,
+        authorAgeGroup: publicU.ageGroup,
+        authorAvatar: publicU.avatarUrl,
+        authorAvatarAdjust: publicU.avatarAdjust,
+        authorFrame: publicU.avatarFrame,
+        authorFramePrimary: publicU.frameColorPrimary,
+        authorFrameSecondary: publicU.frameColorSecondary,
+        authorBannerUrl: publicU.bannerUrl,
+        authorBannerKind: publicU.bannerKind,
+        authorBannerColor: publicU.bannerColor,
+        authorBannerAdjust: publicU.bannerAdjust,
+        authorBio: publicU.bio,
+        authorStatus: publicU.customStatus,
         title,
         category,
         relatedThemes: relatedThemes.length > 0 ? relatedThemes : ['Cultura'],
@@ -843,14 +1018,18 @@ async function startServer() {
       return;
     }
 
+    const publicU = toPublicUser(user);
     const newComment = {
       id: `cmt-${crypto.randomUUID()}`,
       publicationId: pubId,
-      authorId: user.id,
-      authorName: user.username,
-      authorOccupation: user.occupation,
-      authorAvatar: user.avatarUrl || MAYPOP_AVATAR_PATH,
-      authorFrame: user.avatarFrame || 'coral',
+      authorId: publicU.id,
+      authorName: publicU.username,
+      authorOccupation: publicU.occupation,
+      authorAvatar: publicU.avatarUrl,
+      authorAvatarAdjust: publicU.avatarAdjust,
+      authorFrame: publicU.avatarFrame,
+      authorFramePrimary: publicU.frameColorPrimary,
+      authorFrameSecondary: publicU.frameColorSecondary,
       text,
       createdAt: new Date().toISOString(),
     };
@@ -886,13 +1065,17 @@ async function startServer() {
       return;
     }
 
+    const publicU = toPublicUser(user);
     const item = {
       id: `wall-${crypto.randomUUID()}`,
-      authorId: user.id,
-      authorName: user.username,
-      authorOccupation: user.occupation,
-      authorAvatar: user.avatarUrl || MAYPOP_AVATAR_PATH,
-      authorFrame: user.avatarFrame || 'coral',
+      authorId: publicU.id,
+      authorName: publicU.username,
+      authorOccupation: publicU.occupation,
+      authorAvatar: publicU.avatarUrl,
+      authorAvatarAdjust: publicU.avatarAdjust,
+      authorFrame: publicU.avatarFrame,
+      authorFramePrimary: publicU.frameColorPrimary,
+      authorFrameSecondary: publicU.frameColorSecondary,
       topicTag,
       text,
       createdAt: new Date().toISOString(),

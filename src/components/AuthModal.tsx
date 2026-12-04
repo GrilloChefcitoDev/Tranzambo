@@ -1,14 +1,40 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Camera, Film, X } from 'lucide-react';
-import type { AgeGroup, AvatarFrameId, BannerKind, UserProfile } from '../types';
+import {
+  ArrowLeftRight,
+  Camera,
+  Check,
+  Film,
+  Move,
+  Plus,
+  RotateCcw,
+  Sliders,
+  X,
+  ZoomIn,
+} from 'lucide-react';
+import type { AgeGroup, AvatarFrameId, BannerKind, MediaAdjust, UserProfile } from '../types';
 import {
   AVATAR_FRAMES,
   BANNER_COLOR_PRESETS,
-  MAYPOP_AVATAR_PATH,
-  MAYPOP_BANNER_PATH,
+  DEFAULT_MEDIA_ADJUST,
+  FRAME_COLOR_SWATCHES,
+  getFrameDefinition,
+  normalizeFrameId,
+  parseMultiOccupations,
   resolveAssetUrl,
+  resolveFrameColors,
+  ZARAVIA_ALT_AVATAR_1,
+  ZARAVIA_ALT_AVATAR_2,
+  ZARAVIA_DEFAULT_AVATAR,
+  ZARAVIA_DEFAULT_BANNER,
 } from '../utils/profileFrames';
-import { isStaticPagesHost } from '../utils/staticFallback';
+import {
+  fileToCompactDataUrl,
+  isNonJsonApiResponse,
+  isStaticPagesHost,
+  staticLoginUser,
+  staticRegisterUser,
+  staticUpdateUserProfile,
+} from '../utils/staticFallback';
 import { AvatarBadge } from './AvatarBadge';
 
 interface AuthModalProps {
@@ -49,10 +75,17 @@ const OCCUPATION_SUGGESTIONS = [
   'Desarrollador de videojuegos',
   'Músico / Compositor',
   'Escritor / Guionista',
+  'Diseñador gráfico',
+  'Programador web',
   'Estudiante',
   'Docente',
-  'Diseñador gráfico',
   'Cineasta / Editor',
+];
+
+const AVATAR_PRESETS = [
+  { label: 'Grulla Zaravia', url: ZARAVIA_DEFAULT_AVATAR },
+  { label: 'Solvanya', url: ZARAVIA_ALT_AVATAR_1 },
+  { label: 'Kirella', url: ZARAVIA_ALT_AVATAR_2 },
 ];
 
 export function AuthModal({
@@ -69,15 +102,41 @@ export function AuthModal({
   const [email, setEmail] = useState(user?.email ?? '');
   const [password, setPassword] = useState('');
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(user?.ageGroup ?? 'teen');
-  const [occupation, setOccupation] = useState(user?.occupation ?? '');
+
+  // Multi-occupation support
+  const [occupationInput, setOccupationInput] = useState(user?.occupation ?? '');
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(
+    user?.occupations && user.occupations.length > 0
+      ? user.occupations
+      : parseMultiOccupations(user?.occupation ?? '')
+  );
+
   const [bio, setBio] = useState(user?.bio ?? '');
   const [customStatus, setCustomStatus] = useState(user?.customStatus ?? '');
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? MAYPOP_AVATAR_PATH);
-  const [avatarFrame, setAvatarFrame] = useState<AvatarFrameId>(user?.avatarFrame ?? 'coral');
-  const [bannerUrl, setBannerUrl] = useState(user?.bannerUrl ?? MAYPOP_BANNER_PATH);
+
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? ZARAVIA_DEFAULT_AVATAR);
+  const [avatarAdjust, setAvatarAdjust] = useState<MediaAdjust>(
+    user?.avatarAdjust ?? DEFAULT_MEDIA_ADJUST
+  );
+  const [avatarFrame, setAvatarFrame] = useState<AvatarFrameId>(
+    normalizeFrameId(user?.avatarFrame ?? 'doble_corona')
+  );
+  const initialColors = resolveFrameColors(
+    user?.avatarFrame ?? 'doble_corona',
+    user?.frameColorPrimary,
+    user?.frameColorSecondary
+  );
+  const [frameColorPrimary, setFrameColorPrimary] = useState(initialColors.primary);
+  const [frameColorSecondary, setFrameColorSecondary] = useState(initialColors.secondary);
+
+  const [bannerUrl, setBannerUrl] = useState(user?.bannerUrl ?? ZARAVIA_DEFAULT_BANNER);
   const [bannerKind, setBannerKind] = useState<BannerKind>(user?.bannerKind ?? 'image');
   const [bannerColor, setBannerColor] = useState(user?.bannerColor ?? '#2541B2');
+  const [bannerAdjust, setBannerAdjust] = useState<MediaAdjust>(
+    user?.bannerAdjust ?? DEFAULT_MEDIA_ADJUST
+  );
 
+  const [adjustTab, setAdjustTab] = useState<'frames' | 'avatar' | 'banner'>('frames');
   const [loading, setLoading] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [error, setError] = useState('');
@@ -89,28 +148,72 @@ export function AuthModal({
       setSuccessMsg('');
       setPassword('');
       if (user) {
+        const parsedRoles =
+          user.occupations && user.occupations.length > 0
+            ? user.occupations
+            : parseMultiOccupations(user.occupation);
+        setSelectedRoles(parsedRoles);
+        setOccupationInput(user.occupation || parsedRoles.join(', '));
         setUsername(user.username);
         setEmail(user.email);
         setAgeGroup(user.ageGroup);
-        setOccupation(user.occupation);
         setBio(user.bio);
         setCustomStatus(user.customStatus ?? '');
-        setAvatarUrl(user.avatarUrl || MAYPOP_AVATAR_PATH);
-        setAvatarFrame(user.avatarFrame || 'coral');
-        setBannerUrl(user.bannerUrl ?? MAYPOP_BANNER_PATH);
+        setAvatarUrl(user.avatarUrl || ZARAVIA_DEFAULT_AVATAR);
+        setAvatarAdjust(user.avatarAdjust ?? DEFAULT_MEDIA_ADJUST);
+        const normFrame = normalizeFrameId(user.avatarFrame);
+        setAvatarFrame(normFrame);
+        const c = resolveFrameColors(normFrame, user.frameColorPrimary, user.frameColorSecondary);
+        setFrameColorPrimary(c.primary);
+        setFrameColorSecondary(c.secondary);
+        setBannerUrl(user.bannerUrl ?? ZARAVIA_DEFAULT_BANNER);
         setBannerKind(user.bannerKind || 'image');
         setBannerColor(user.bannerColor || '#2541B2');
+        setBannerAdjust(user.bannerAdjust ?? DEFAULT_MEDIA_ADJUST);
       } else {
-        setAvatarUrl(MAYPOP_AVATAR_PATH);
-        setAvatarFrame('coral');
-        setBannerUrl(MAYPOP_BANNER_PATH);
+        setSelectedRoles([]);
+        setOccupationInput('');
+        setAvatarUrl(ZARAVIA_DEFAULT_AVATAR);
+        setAvatarAdjust(DEFAULT_MEDIA_ADJUST);
+        setAvatarFrame('doble_corona');
+        const c = resolveFrameColors('doble_corona');
+        setFrameColorPrimary(c.primary);
+        setFrameColorSecondary(c.secondary);
+        setBannerUrl(ZARAVIA_DEFAULT_BANNER);
         setBannerKind('image');
         setBannerColor('#2541B2');
+        setBannerAdjust(DEFAULT_MEDIA_ADJUST);
       }
     }
   }, [isOpen, user]);
 
   if (!isOpen) return null;
+
+  const activeFrameDef = getFrameDefinition(avatarFrame);
+
+  // Sync typed input (comma / quotes) with structured multi-occupation chips
+  function handleOccupationInputChange(raw: string) {
+    setOccupationInput(raw);
+    const parsed = parseMultiOccupations(raw);
+    setSelectedRoles(parsed);
+  }
+
+  function handleToggleOccupationSuggestion(item: string) {
+    const currentParsed = parseMultiOccupations(occupationInput);
+    const exists = currentParsed.some((r) => r.toLowerCase() === item.toLowerCase());
+    const nextList = exists
+      ? currentParsed.filter((r) => r.toLowerCase() !== item.toLowerCase())
+      : [...currentParsed, item].slice(0, 6);
+    setSelectedRoles(nextList);
+    setOccupationInput(nextList.join(', '));
+  }
+
+  function handleSelectFrame(nextId: AvatarFrameId) {
+    setAvatarFrame(nextId);
+    const def = getFrameDefinition(nextId);
+    setFrameColorPrimary(def.defaultPrimary);
+    setFrameColorSecondary(def.defaultSecondary);
+  }
 
   async function handleMediaUpload(
     fieldName: 'avatar' | 'banner',
@@ -122,13 +225,16 @@ export function AuthModal({
     setError('');
     setSuccessMsg('');
 
+    // Always support immediate client preview + compact DataURL persistence for registration / static hosts
     if (!user || !token || isStaticPagesHost()) {
-      const localUrl = URL.createObjectURL(file);
+      const compactUrl = await fileToCompactDataUrl(file, fieldName === 'avatar' ? 420 : 960);
       if (fieldName === 'avatar') {
-        setAvatarUrl(localUrl);
+        setAvatarUrl(compactUrl);
+        setAvatarAdjust(DEFAULT_MEDIA_ADJUST);
       } else {
         const lower = file.name.toLowerCase();
-        setBannerUrl(localUrl);
+        setBannerUrl(compactUrl);
+        setBannerAdjust(DEFAULT_MEDIA_ADJUST);
         if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov')) {
           setBannerKind('video');
         } else if (lower.endsWith('.gif')) {
@@ -137,9 +243,11 @@ export function AuthModal({
           setBannerKind('image');
         }
       }
-      if (user) {
-        setSuccessMsg('Vista previa actualizada. Guarda cambios para conservar tu perfil.');
-      }
+      setSuccessMsg(
+        user
+          ? 'Vista previa lista. Ajusta zoom/posición arriba y pulsa "Guardar perfil".'
+          : 'Imagen cargada para tu perfil. Ahora ajusta su encuadre si lo deseas.'
+      );
       return;
     }
 
@@ -152,6 +260,17 @@ export function AuthModal({
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
+
+      if (isNonJsonApiResponse(res)) {
+        const compactUrl = await fileToCompactDataUrl(file, fieldName === 'avatar' ? 420 : 960);
+        if (fieldName === 'avatar') setAvatarUrl(compactUrl);
+        else {
+          setBannerUrl(compactUrl);
+          setBannerKind(file.name.toLowerCase().endsWith('.gif') ? 'gif' : 'image');
+        }
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No se pudo subir el archivo de perfil.');
 
@@ -162,8 +281,8 @@ export function AuthModal({
       onProfileUpdated(updated);
       setSuccessMsg(
         fieldName === 'avatar'
-          ? 'Foto de perfil actualizada.'
-          : 'Banner de perfil actualizado correctamente.'
+          ? 'Foto de perfil subida. Ahora puedes ajustar zoom y posición.'
+          : 'Banner actualizado correctamente.'
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al subir archivo multimedia.');
@@ -178,8 +297,34 @@ export function AuthModal({
     setSuccessMsg('');
     setLoading(true);
 
+    const parsedRoles = parseMultiOccupations(occupationInput);
+    const finalOccupationStr = parsedRoles.join(', ') || occupationInput.trim();
+
     try {
       if (user && token) {
+        if (isStaticPagesHost() || token.startsWith('static-token-')) {
+          const updated = staticUpdateUserProfile(user.id, {
+            username,
+            ageGroup,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
+            bio,
+            customStatus,
+            avatarUrl,
+            avatarAdjust,
+            avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
+            bannerUrl,
+            bannerKind,
+            bannerColor,
+            bannerAdjust,
+          });
+          onProfileUpdated(updated);
+          setSuccessMsg('Perfil actualizado. Tu tarjeta, encuadre y marco dual ya se reflejan en todo Zaravia.');
+          return;
+        }
+
         const res = await fetch('/api/auth/profile', {
           method: 'PATCH',
           headers: {
@@ -189,31 +334,97 @@ export function AuthModal({
           body: JSON.stringify({
             username,
             ageGroup,
-            occupation,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
             bio,
             customStatus,
             avatarUrl,
+            avatarAdjust,
             avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
             bannerUrl,
             bannerKind,
             bannerColor,
+            bannerAdjust,
           }),
         });
+        if (isNonJsonApiResponse(res)) {
+          const updated = staticUpdateUserProfile(user.id, {
+            username,
+            ageGroup,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
+            bio,
+            customStatus,
+            avatarUrl,
+            avatarAdjust,
+            avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
+            bannerUrl,
+            bannerKind,
+            bannerColor,
+            bannerAdjust,
+          });
+          onProfileUpdated(updated);
+          setSuccessMsg('Perfil guardado localmente.');
+          return;
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el perfil.');
         onProfileUpdated(data.user);
         setSuccessMsg('Perfil actualizado. Tu tarjeta social y la ruleta ya reflejan los cambios.');
       } else if (mode === 'login') {
+        if (isStaticPagesHost()) {
+          const result = await staticLoginUser(email, password);
+          onAuthenticated(result.user, result.token);
+          onClose();
+          return;
+        }
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password }),
         });
+        if (isNonJsonApiResponse(res)) {
+          const result = await staticLoginUser(email, password);
+          onAuthenticated(result.user, result.token);
+          onClose();
+          return;
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo iniciar sesión.');
         onAuthenticated(data.user, data.token);
         onClose();
       } else {
+        if (!finalOccupationStr) {
+          throw new Error('Selecciona o escribe al menos una labor, oficio o estudio.');
+        }
+        if (isStaticPagesHost()) {
+          const result = await staticRegisterUser({
+            username,
+            email,
+            password,
+            ageGroup,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
+            bio,
+            avatarUrl,
+            avatarAdjust,
+            avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
+            bannerUrl,
+            bannerKind,
+            bannerColor,
+            bannerAdjust,
+            customStatus,
+          });
+          onAuthenticated(result.user, result.token);
+          onClose();
+          return;
+        }
         const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -222,13 +433,45 @@ export function AuthModal({
             email,
             password,
             ageGroup,
-            occupation,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
             bio,
+            avatarUrl,
+            avatarAdjust,
             avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
+            bannerUrl,
+            bannerKind,
             bannerColor,
+            bannerAdjust,
             customStatus,
           }),
         });
+        if (isNonJsonApiResponse(res)) {
+          const result = await staticRegisterUser({
+            username,
+            email,
+            password,
+            ageGroup,
+            occupation: finalOccupationStr,
+            occupations: parsedRoles,
+            bio,
+            avatarUrl,
+            avatarAdjust,
+            avatarFrame,
+            frameColorPrimary,
+            frameColorSecondary,
+            bannerUrl,
+            bannerKind,
+            bannerColor,
+            bannerAdjust,
+            customStatus,
+          });
+          onAuthenticated(result.user, result.token);
+          onClose();
+          return;
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo completar el registro.');
         onAuthenticated(data.user, data.token);
@@ -245,25 +488,25 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/65 backdrop-blur-xs p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-2xl rounded-2xl bg-white border border-[#E2E6F0] shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-3xl rounded-2xl bg-white border border-[#E2E6F0] shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h2 id="auth-modal-title" className="font-display text-2xl font-bold text-[#121629]">
               {user
-                ? 'Personaliza tu perfil creativo'
+                ? 'Estudio de Perfil, Encuadre y Marcos'
                 : mode === 'login'
                   ? 'Iniciar sesión en Zaravia'
-                  : 'Crear cuenta en Zaravia'}
+                  : 'Crear cuenta creativa en Zaravia'}
             </h2>
             <p className="text-sm text-[#475069] mt-1">
               {user
-                ? 'Elige tu foto, banner animado o en video, marco decorativo, estado y descripción.'
-                : 'Regístrate para personalizar tu tarjeta social, publicar obras, votar y comentar.'}
+                ? 'Ajusta zoom y posición de tu foto y banner, combina múltiples oficios y personaliza los dos colores de tu marco.'
+                : 'Regístrate eligiendo uno o varios oficios, diseña tu marco bicolor y ajusta tu avatar y banner en vivo.'}
             </p>
           </div>
           <button
@@ -305,11 +548,11 @@ export function AuthModal({
           </div>
         )}
 
-        {/* Live Discord-style Profile Card Preview */}
+        {/* Live Interactive Profile Card Preview */}
         {(user || mode === 'register') && (
           <div className="mb-6 rounded-2xl overflow-hidden border border-[#E2E6F0] bg-[#F6F7FB]">
             <div
-              className="relative h-28 sm:h-32 w-full overflow-hidden"
+              className="relative h-36 sm:h-40 w-full overflow-hidden"
               style={{ backgroundColor: bannerColor || '#2541B2' }}
             >
               {bannerKind === 'video' && resolvedBanner ? (
@@ -322,6 +565,11 @@ export function AuthModal({
                   controlsList="nodownload"
                   disablePictureInPicture
                   onContextMenu={(e) => e.preventDefault()}
+                  style={{
+                    objectPosition: `${bannerAdjust.posX}% ${bannerAdjust.posY}%`,
+                    transform: `scale(${bannerAdjust.scale})`,
+                    transformOrigin: `${bannerAdjust.posX}% ${bannerAdjust.posY}%`,
+                  }}
                   className="w-full h-full object-cover pointer-events-none"
                 />
               ) : (bannerKind === 'image' || bannerKind === 'gif') && resolvedBanner ? (
@@ -329,49 +577,53 @@ export function AuthModal({
                   src={resolvedBanner}
                   alt="Vista previa del banner de perfil"
                   referrerPolicy="no-referrer"
+                  style={{
+                    objectPosition: `${bannerAdjust.posX}% ${bannerAdjust.posY}%`,
+                    transform: `scale(${bannerAdjust.scale})`,
+                    transformOrigin: `${bannerAdjust.posX}% ${bannerAdjust.posY}%`,
+                  }}
                   className="w-full h-full object-cover"
                 />
               ) : null}
 
-              {user && (
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-2">
-                  <label className="px-2.5 py-1.5 rounded-lg bg-[#121629]/80 hover:bg-[#121629] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-                    <Film className="w-3.5 h-3.5" />
-                    Subir banner (Foto/GIF/Video)
-                    <input
-                      type="file"
-                      accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"
-                      onChange={(e) => void handleMediaUpload('banner', e)}
-                      className="sr-only"
-                    />
-                  </label>
-                </div>
-              )}
+              <div className="absolute top-2.5 right-2.5 flex items-center gap-2">
+                <label className="px-3 py-1.5 rounded-lg bg-[#121629]/85 hover:bg-[#121629] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm">
+                  <Film className="w-3.5 h-3.5" />
+                  Subir banner (Foto/GIF/Video)
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov"
+                    onChange={(e) => void handleMediaUpload('banner', e)}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="px-5 pb-4">
-              <div className="-mt-9 mb-2 flex items-end justify-between gap-3">
-                <div className="relative p-1 rounded-full bg-white">
+              <div className="-mt-11 mb-2.5 flex items-end justify-between gap-3">
+                <div className="relative p-1.5 rounded-full bg-white shadow-sm">
                   <AvatarBadge
                     src={avatarUrl}
-                    name={username || 'Maypop'}
+                    name={username || 'Zaravia'}
                     frame={avatarFrame}
-                    size="lg"
+                    frameColorPrimary={frameColorPrimary}
+                    frameColorSecondary={frameColorSecondary}
+                    avatarAdjust={avatarAdjust}
+                    size="xl"
                   />
-                  {user && (
-                    <label
-                      title="Cambiar foto de avatar"
-                      className="absolute -bottom-1 -right-1 p-1.5 rounded-full bg-[#121629] text-white hover:bg-[#E84E3C] transition-colors cursor-pointer shadow"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <input
-                        type="file"
-                        accept=".png,.jpg,.jpeg,.webp,.gif"
-                        onChange={(e) => void handleMediaUpload('avatar', e)}
-                        className="sr-only"
-                      />
-                    </label>
-                  )}
+                  <label
+                    title="Subir foto de avatar"
+                    className="absolute bottom-0 right-0 p-1.5 rounded-full bg-[#121629] text-white hover:bg-[#E84E3C] transition-colors cursor-pointer shadow-md"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept=".png,.jpg,.jpeg,.webp,.gif"
+                      onChange={(e) => void handleMediaUpload('avatar', e)}
+                      className="sr-only"
+                    />
+                  </label>
                 </div>
 
                 {uploadingMedia && (
@@ -379,12 +631,14 @@ export function AuthModal({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <p className="font-display text-lg font-bold text-[#121629]">
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <p className="font-display text-xl font-extrabold text-[#121629]">
                   {username || 'Tu nombre creativo'}
                 </p>
-                <span className="text-xs text-[#2541B2] font-medium">
-                  {occupation || 'Tu oficio'}
+                <span className="text-xs font-semibold text-[#2541B2]">
+                  {selectedRoles.length > 0
+                    ? selectedRoles.join(' · ')
+                    : occupationInput || 'Tu labor u oficio'}
                 </span>
               </div>
 
@@ -396,7 +650,7 @@ export function AuthModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {(user || mode === 'register') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -409,14 +663,14 @@ export function AuthModal({
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ej. Maypop o tu apodo"
+                  placeholder="Ej. Solvanya, Mateo, Brisa..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-status">
-                  Estado personalizado (estilo Discord)
+                  Estado personalizado
                 </label>
                 <input
                   id="auth-status"
@@ -468,85 +722,375 @@ export function AuthModal({
 
           {(user || mode === 'register') && (
             <>
-              {/* Frame & Banner Appearance */}
-              <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-3">
-                <div>
-                  <span className="block text-xs font-semibold text-[#121629] mb-2">
-                    Marco del avatar
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {AVATAR_FRAMES.map((fr) => (
-                      <button
-                        key={fr.id}
-                        type="button"
-                        onClick={() => setAvatarFrame(fr.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                          avatarFrame === fr.id
-                            ? 'bg-[#121629] text-white border-[#121629]'
-                            : 'bg-white text-[#121629] border-[#E2E6F0] hover:bg-[#EEF1F8]'
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: fr.accentHex }}
-                        />
-                        {fr.label}
-                      </button>
-                    ))}
+              {/* Customization Tabs: Marcos Bicolor | Ajustar Avatar | Ajustar Banner */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-[#E2E6F0] rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setAdjustTab('frames')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        adjustTab === 'frames'
+                          ? 'bg-[#121629] text-white'
+                          : 'text-[#475069] hover:text-[#121629]'
+                      }`}
+                    >
+                      <Sliders className="w-3.5 h-3.5" />
+                      Marcos y colores ({AVATAR_FRAMES.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjustTab('avatar')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        adjustTab === 'avatar'
+                          ? 'bg-[#121629] text-white'
+                          : 'text-[#475069] hover:text-[#121629]'
+                      }`}
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      Ajustar foto de perfil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjustTab('banner')}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                        adjustTab === 'banner'
+                          ? 'bg-[#121629] text-white'
+                          : 'text-[#475069] hover:text-[#121629]'
+                      }`}
+                    >
+                      <Move className="w-3.5 h-3.5" />
+                      Ajustar banner
+                    </button>
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <span className="text-xs font-semibold text-[#121629]">
-                      Color o fondo del banner
-                    </span>
-                    <div className="flex items-center gap-3 text-xs">
+                {adjustTab === 'frames' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {AVATAR_FRAMES.map((fr) => {
+                        const active = avatarFrame === fr.id;
+                        return (
+                          <button
+                            key={fr.id}
+                            type="button"
+                            onClick={() => handleSelectFrame(fr.id)}
+                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col items-center gap-2 ${
+                              active
+                                ? 'bg-[#121629] text-white border-[#121629] shadow-sm'
+                                : 'bg-white text-[#121629] border-[#E2E6F0] hover:bg-[#EEF1F8]'
+                            }`}
+                          >
+                            <AvatarBadge
+                              src={avatarUrl}
+                              name={username || 'Z'}
+                              frame={fr.id}
+                              frameColorPrimary={active ? frameColorPrimary : fr.defaultPrimary}
+                              frameColorSecondary={active ? frameColorSecondary : fr.defaultSecondary}
+                              avatarAdjust={avatarAdjust}
+                              size="md"
+                            />
+                            <div className="text-center w-full">
+                              <p className="text-xs font-bold truncate">{fr.label}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-xs text-[#475069]">{activeFrameDef.tagline}</p>
+
+                    {/* Dual Color Controls for Frame (e.g. outer ring + inner ring / wing + core) */}
+                    {activeFrameDef.supportsDualColor && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E2E6F0]">
+                        <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#121629]">
+                              {activeFrameDef.dualColorLabelPrimary}
+                            </span>
+                            <input
+                              type="color"
+                              aria-label={activeFrameDef.dualColorLabelPrimary}
+                              value={frameColorPrimary}
+                              onChange={(e) => setFrameColorPrimary(e.target.value)}
+                              className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {FRAME_COLOR_SWATCHES.map((sw) => (
+                              <button
+                                key={`p-${sw.hex}`}
+                                type="button"
+                                title={sw.label}
+                                onClick={() => setFrameColorPrimary(sw.hex)}
+                                className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
+                                  frameColorPrimary.toLowerCase() === sw.hex.toLowerCase()
+                                    ? 'border-[#121629] scale-110'
+                                    : 'border-white'
+                                }`}
+                                style={{ backgroundColor: sw.hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#121629]">
+                              {activeFrameDef.dualColorLabelSecondary}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                title="Intercambiar color primario y secundario"
+                                onClick={() => {
+                                  const tmp = frameColorPrimary;
+                                  setFrameColorPrimary(frameColorSecondary);
+                                  setFrameColorSecondary(tmp);
+                                }}
+                                className="p-1 rounded-md text-[#475069] hover:text-[#121629] hover:bg-[#F1F3F9] cursor-pointer"
+                              >
+                                <ArrowLeftRight className="w-3.5 h-3.5" />
+                              </button>
+                              <input
+                                type="color"
+                                aria-label={activeFrameDef.dualColorLabelSecondary}
+                                value={frameColorSecondary}
+                                onChange={(e) => setFrameColorSecondary(e.target.value)}
+                                className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {FRAME_COLOR_SWATCHES.map((sw) => (
+                              <button
+                                key={`s-${sw.hex}`}
+                                type="button"
+                                title={sw.label}
+                                onClick={() => setFrameColorSecondary(sw.hex)}
+                                className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
+                                  frameColorSecondary.toLowerCase() === sw.hex.toLowerCase()
+                                    ? 'border-[#121629] scale-110'
+                                    : 'border-white'
+                                }`}
+                                style={{ backgroundColor: sw.hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {adjustTab === 'avatar' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#121629]">
+                        Avatares base de Zaravia o sube tu propia imagen arriba
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setAvatarUrl(MAYPOP_AVATAR_PATH)}
-                        className="text-[#2541B2] hover:underline font-semibold cursor-pointer"
+                        onClick={() => setAvatarAdjust(DEFAULT_MEDIA_ADJUST)}
+                        className="text-xs font-semibold text-[#2541B2] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
-                        Usar avatar Maypop
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBannerUrl(MAYPOP_BANNER_PATH);
-                          setBannerKind('image');
-                        }}
-                        className="text-[#2541B2] hover:underline font-semibold cursor-pointer"
-                      >
-                        Usar banner estudio
+                        <RotateCcw className="w-3 h-3" />
+                        Centrar encuadre
                       </button>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {BANNER_COLOR_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          setBannerColor(preset.value);
-                          setBannerKind('color');
-                          setBannerUrl('');
-                        }}
-                        title={preset.label}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer inline-flex items-center gap-1.5 ${
-                          bannerKind === 'color' && bannerColor === preset.value
-                            ? 'bg-[#121629] text-white border-[#121629]'
-                            : 'bg-white text-[#475069] border-[#E2E6F0]'
-                        }`}
-                      >
-                        <span
-                          className="w-3 h-3 rounded-full"
-                          style={{ backgroundColor: preset.value }}
+
+                    <div className="flex flex-wrap gap-2">
+                      {AVATAR_PRESETS.map((av) => (
+                        <button
+                          key={av.url}
+                          type="button"
+                          onClick={() => {
+                            setAvatarUrl(av.url);
+                            setAvatarAdjust(DEFAULT_MEDIA_ADJUST);
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                            avatarUrl === av.url
+                              ? 'bg-[#121629] text-white border-[#121629]'
+                              : 'bg-white text-[#121629] border-[#E2E6F0]'
+                          }`}
+                        >
+                          {av.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-[#E2E6F0]">
+                      <label className="block text-xs text-[#475069] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629]">
+                          <span>Zoom</span>
+                          <span className="font-mono-tabular">{avatarAdjust.scale.toFixed(2)}×</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={1}
+                          max={2.2}
+                          step={0.05}
+                          value={avatarAdjust.scale}
+                          onChange={(e) =>
+                            setAvatarAdjust((prev) => ({ ...prev, scale: Number(e.target.value) }))
+                          }
+                          className="w-full accent-[#E84E3C] cursor-pointer"
                         />
-                        {preset.label}
-                      </button>
-                    ))}
+                      </label>
+
+                      <label className="block text-xs text-[#475069] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629]">
+                          <span>Eje horizontal</span>
+                          <span className="font-mono-tabular">{avatarAdjust.posX}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={avatarAdjust.posX}
+                          onChange={(e) =>
+                            setAvatarAdjust((prev) => ({ ...prev, posX: Number(e.target.value) }))
+                          }
+                          className="w-full accent-[#2541B2] cursor-pointer"
+                        />
+                      </label>
+
+                      <label className="block text-xs text-[#475069] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629]">
+                          <span>Eje vertical</span>
+                          <span className="font-mono-tabular">{avatarAdjust.posY}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={avatarAdjust.posY}
+                          onChange={(e) =>
+                            setAvatarAdjust((prev) => ({ ...prev, posY: Number(e.target.value) }))
+                          }
+                          className="w-full accent-[#2541B2] cursor-pointer"
+                        />
+                      </label>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {adjustTab === 'banner' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#121629]">
+                        Color sólido o ilustración de banner
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBannerUrl(ZARAVIA_DEFAULT_BANNER);
+                            setBannerKind('image');
+                            setBannerAdjust(DEFAULT_MEDIA_ADJUST);
+                          }}
+                          className="text-xs font-semibold text-[#2541B2] hover:underline cursor-pointer"
+                        >
+                          Usar horizonte estudio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBannerAdjust(DEFAULT_MEDIA_ADJUST)}
+                          className="text-xs font-semibold text-[#475069] hover:text-[#121629] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Centrar
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {BANNER_COLOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setBannerColor(preset.value);
+                            setBannerKind('color');
+                            setBannerUrl('');
+                          }}
+                          title={preset.label}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer inline-flex items-center gap-1.5 ${
+                            bannerKind === 'color' && bannerColor === preset.value
+                              ? 'bg-[#121629] text-white border-[#121629]'
+                              : 'bg-white text-[#475069] border-[#E2E6F0]'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full"
+                            style={{ backgroundColor: preset.value }}
+                          />
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {bannerKind !== 'color' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-[#E2E6F0]">
+                        <label className="block text-xs text-[#475069] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629]">
+                            <span>Zoom del banner</span>
+                            <span className="font-mono-tabular">{bannerAdjust.scale.toFixed(2)}×</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={1}
+                            max={2}
+                            step={0.05}
+                            value={bannerAdjust.scale}
+                            onChange={(e) =>
+                              setBannerAdjust((prev) => ({ ...prev, scale: Number(e.target.value) }))
+                            }
+                            className="w-full accent-[#E84E3C] cursor-pointer"
+                          />
+                        </label>
+
+                        <label className="block text-xs text-[#475069] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629]">
+                            <span>Desplazamiento X</span>
+                            <span className="font-mono-tabular">{bannerAdjust.posX}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={bannerAdjust.posX}
+                            onChange={(e) =>
+                              setBannerAdjust((prev) => ({ ...prev, posX: Number(e.target.value) }))
+                            }
+                            className="w-full accent-[#2541B2] cursor-pointer"
+                          />
+                        </label>
+
+                        <label className="block text-xs text-[#475069] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629]">
+                            <span>Desplazamiento Y</span>
+                            <span className="font-mono-tabular">{bannerAdjust.posY}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={bannerAdjust.posY}
+                            onChange={(e) =>
+                              setBannerAdjust((prev) => ({ ...prev, posY: Number(e.target.value) }))
+                            }
+                            className="w-full accent-[#2541B2] cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -570,30 +1114,58 @@ export function AuthModal({
                 </p>
               </div>
 
+              {/* Multi-Occupation Registration / Editing */}
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-occupation">
-                  Labor, oficio o estudio principal
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="text-sm font-semibold text-[#121629]" htmlFor="auth-occupation">
+                    Labores, oficios o estudios (puedes elegir más de uno)
+                  </label>
+                  {selectedRoles.length > 0 && (
+                    <span className="text-xs font-semibold text-[#0F8B7D]">
+                      {selectedRoles.length} {selectedRoles.length === 1 ? 'oficio activo' : 'oficios combinados'}
+                    </span>
+                  )}
+                </div>
+
                 <input
                   id="auth-occupation"
                   type="text"
                   required
-                  value={occupation}
-                  onChange={(e) => setOccupation(e.target.value)}
-                  placeholder="Ej. Diseñador, Ilustradora, Estudiante..."
+                  value={occupationInput}
+                  onChange={(e) => handleOccupationInputChange(e.target.value)}
+                  placeholder='Ej. "Ilustrador", "Programador web" o toca varias opciones abajo'
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
                 />
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {OCCUPATION_SUGGESTIONS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setOccupation(item)}
-                      className="text-xs px-2.5 py-1 rounded-lg bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629] transition-colors cursor-pointer"
-                    >
-                      {item}
-                    </button>
-                  ))}
+
+                <p className="text-xs text-[#475069] mt-1.5 leading-relaxed">
+                  ¿Tienes más de una labor? Haz clic en todas las opciones que quieras sumar abajo, o escríbelas separadas por coma (,) o entre comillas (&quot;Ilustrador&quot;, &quot;Músico&quot;) para combinar varios oficios a la vez.
+                </p>
+
+                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                  {OCCUPATION_SUGGESTIONS.map((item) => {
+                    const isSelected = selectedRoles.some(
+                      (r) => r.toLowerCase() === item.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => handleToggleOccupationSuggestion(item)}
+                        className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-[#121629] text-white'
+                            : 'bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629]'
+                        }`}
+                      >
+                        {isSelected ? (
+                          <Check className="w-3 h-3 text-[#E89B26]" />
+                        ) : (
+                          <Plus className="w-3 h-3 text-[#475069]" />
+                        )}
+                        {item}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

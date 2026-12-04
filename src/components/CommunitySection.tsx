@@ -9,12 +9,20 @@ import type {
   WallComment,
 } from '../types';
 import {
-  MAYPOP_AVATAR_PATH,
-  MAYPOP_BANNER_PATH,
-  MAYPOP_IDENTITY,
   normalizeAuthorFromPub,
   resolveAssetUrl,
+  ZARAVIA_DEFAULT_AVATAR,
+  ZARAVIA_DEFAULT_BANNER,
+  ZARAVIA_RESIDENT_STUDIO,
 } from '../utils/profileFrames';
+import {
+  addStaticPubComment,
+  addStaticWallComment,
+  createStaticPublication,
+  isNonJsonApiResponse,
+  isStaticPagesHost,
+  loadStaticPubComments,
+} from '../utils/staticFallback';
 import { AvatarBadge } from './AvatarBadge';
 
 interface CommunitySectionProps {
@@ -116,7 +124,6 @@ export function CommunitySection({
       ? `Nombre: ${prefilledIdea.randomName} · Elementos: ${prefilledIdea.elements.join(', ')} · Mecánica: ${prefilledIdea.mechanic}`
       : ''
   );
-  const [useMaypopIdentity, setUseMaypopIdentity] = useState(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submittingPub, setSubmittingPub] = useState(false);
   const [pubError, setPubError] = useState('');
@@ -160,13 +167,32 @@ export function CommunitySection({
     setSubmittingPub(true);
 
     try {
+      if (isStaticPagesHost() || token.startsWith('static-token-')) {
+        const created = await createStaticPublication({
+          user,
+          title,
+          category,
+          relatedThemes: chosenThemes,
+          description,
+          ideaSummary,
+          file: selectedFile,
+        });
+        onPublicationCreated(created);
+        setTitle('');
+        setDescription('');
+        setIdeaSummary('');
+        setSelectedFile(null);
+        onClearPrefilledIdea();
+        setPubSuccess('Tu obra se publicó en la galería de Zaravia.');
+        return;
+      }
+
       const formData = new FormData();
       formData.append('title', title);
       formData.append('category', category);
       formData.append('relatedThemes', JSON.stringify(chosenThemes));
       formData.append('description', description);
       formData.append('ideaSummary', ideaSummary);
-      formData.append('useMaypopIdentity', String(useMaypopIdentity));
       if (selectedFile) {
         formData.append('media', selectedFile);
       }
@@ -178,6 +204,26 @@ export function CommunitySection({
         },
         body: formData,
       });
+
+      if (isNonJsonApiResponse(res)) {
+        const created = await createStaticPublication({
+          user,
+          title,
+          category,
+          relatedThemes: chosenThemes,
+          description,
+          ideaSummary,
+          file: selectedFile,
+        });
+        onPublicationCreated(created);
+        setTitle('');
+        setDescription('');
+        setIdeaSummary('');
+        setSelectedFile(null);
+        onClearPrefilledIdea();
+        setPubSuccess('Tu obra se publicó en la galería de Zaravia.');
+        return;
+      }
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No se pudo publicar tu creación.');
@@ -203,14 +249,22 @@ export function CommunitySection({
     }
     setExpandedPubId(pubId);
     if (!pubCommentsMap[pubId]) {
+      if (isStaticPagesHost()) {
+        setPubCommentsMap((prev) => ({ ...prev, [pubId]: loadStaticPubComments(pubId) }));
+        return;
+      }
       try {
         const res = await fetch(`/api/publications/${pubId}/comments`);
+        if (isNonJsonApiResponse(res)) {
+          setPubCommentsMap((prev) => ({ ...prev, [pubId]: loadStaticPubComments(pubId) }));
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           setPubCommentsMap((prev) => ({ ...prev, [pubId]: data.comments ?? [] }));
         }
       } catch {
-        // ignore static mode
+        setPubCommentsMap((prev) => ({ ...prev, [pubId]: loadStaticPubComments(pubId) }));
       }
     }
   }
@@ -224,6 +278,16 @@ export function CommunitySection({
     const text = (commentDrafts[pubId] ?? '').trim();
     if (!text) return;
 
+    if (isStaticPagesHost() || token.startsWith('static-token-')) {
+      const comment = addStaticPubComment(pubId, user, text);
+      setPubCommentsMap((prev) => ({
+        ...prev,
+        [pubId]: [...(prev[pubId] ?? []), comment],
+      }));
+      setCommentDrafts((prev) => ({ ...prev, [pubId]: '' }));
+      return;
+    }
+
     try {
       const res = await fetch(`/api/publications/${pubId}/comments`, {
         method: 'POST',
@@ -233,6 +297,17 @@ export function CommunitySection({
         },
         body: JSON.stringify({ text }),
       });
+
+      if (isNonJsonApiResponse(res)) {
+        const comment = addStaticPubComment(pubId, user, text);
+        setPubCommentsMap((prev) => ({
+          ...prev,
+          [pubId]: [...(prev[pubId] ?? []), comment],
+        }));
+        setCommentDrafts((prev) => ({ ...prev, [pubId]: '' }));
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) return;
 
@@ -242,7 +317,12 @@ export function CommunitySection({
       }));
       setCommentDrafts((prev) => ({ ...prev, [pubId]: '' }));
     } catch {
-      // ignore
+      const comment = addStaticPubComment(pubId, user, text);
+      setPubCommentsMap((prev) => ({
+        ...prev,
+        [pubId]: [...(prev[pubId] ?? []), comment],
+      }));
+      setCommentDrafts((prev) => ({ ...prev, [pubId]: '' }));
     }
   }
 
@@ -255,6 +335,13 @@ export function CommunitySection({
     setWallError('');
     setWallSubmitting(true);
     try {
+      if (isStaticPagesHost() || token.startsWith('static-token-')) {
+        const comment = addStaticWallComment(user, wallTopic, wallText);
+        onWallCommentCreated(comment);
+        setWallText('');
+        return;
+      }
+
       const res = await fetch('/api/wall-comments', {
         method: 'POST',
         headers: {
@@ -263,6 +350,14 @@ export function CommunitySection({
         },
         body: JSON.stringify({ topicTag: wallTopic, text: wallText }),
       });
+
+      if (isNonJsonApiResponse(res)) {
+        const comment = addStaticWallComment(user, wallTopic, wallText);
+        onWallCommentCreated(comment);
+        setWallText('');
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No se pudo enviar tu comentario.');
       onWallCommentCreated(data.comment);
@@ -282,29 +377,29 @@ export function CommunitySection({
     return matchesCat && matchesTheme;
   });
 
-  const previewPublisherName = useMaypopIdentity
-    ? 'Maypop'
-    : user?.username || 'Maypop';
-  const previewPublisherAvatar = useMaypopIdentity
-    ? MAYPOP_AVATAR_PATH
-    : user?.avatarUrl || MAYPOP_AVATAR_PATH;
-  const previewPublisherFrame = user?.avatarFrame || 'coral';
-  const previewPublisherOccupation = useMaypopIdentity
-    ? 'Identidad creativa Maypop'
-    : user?.occupation || MAYPOP_IDENTITY.occupation;
+  const previewName = user?.username || 'Tu perfil creativo';
+  const previewAvatar = user?.avatarUrl || ZARAVIA_DEFAULT_AVATAR;
+  const previewFrame = user?.avatarFrame || 'mariposa_prisma';
+  const previewPrimary = user?.frameColorPrimary;
+  const previewSecondary = user?.frameColorSecondary;
+  const previewAdjust = user?.avatarAdjust;
+  const previewRoles =
+    user?.occupations && user.occupations.length > 0
+      ? user.occupations.join(' · ')
+      : user?.occupation || 'Inicia sesión para publicar con tus marcos y oficios';
 
   return (
-    <section id="comunidad" className="py-12 sm:py-16 border-b border-[#E2E6F0] bg-[#F6F7FB]">
+    <section id="comunidad" className="py-14 sm:py-18 border-b border-[#E2E6F0] bg-[#F6F7FB]">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-12">
         <div>
           <p className="text-sm font-semibold text-[#0F8B7D] mb-2">
-            Publicaciones con identidad Maypop, likes, votos 1-10 y perfiles sociales
+            Publicaciones con identidad propia, likes, votos 1-10 y marcos duales
           </p>
           <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
             Galería y Comunidad Creativa
           </h2>
           <p className="text-base text-[#475069] mt-2 max-w-2xl">
-            Publica dibujos, historietas, juegos, videos en streaming protegido (sin descarga), audios o paquetes. Haz clic sobre cualquier creador para ver su tarjeta completa de perfil.
+            Publica dibujos, historietas, juegos, videos en streaming protegido (sin descarga), audios o paquetes. Haz clic sobre cualquier creador para ver su tarjeta completa con su marco dual y banner animado.
           </p>
         </div>
 
@@ -423,37 +518,35 @@ export function CommunitySection({
             </div>
 
             <div className="md:col-span-5 flex flex-col justify-between gap-4">
-              {/* Identity Preview & Maypop Toggle */}
-              <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <AvatarBadge
-                      src={previewPublisherAvatar}
-                      name={previewPublisherName}
-                      frame={previewPublisherFrame}
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs text-[#475069]">Publicando con identidad:</p>
-                      <p className="text-sm font-bold text-[#121629] truncate">
-                        {previewPublisherName}
-                      </p>
-                      <p className="text-xs text-[#2541B2] truncate">
-                        {previewPublisherOccupation}
-                      </p>
-                    </div>
+              {/* Authenticated Author Identity Preview */}
+              <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AvatarBadge
+                    src={previewAvatar}
+                    name={previewName}
+                    frame={previewFrame}
+                    frameColorPrimary={previewPrimary}
+                    frameColorSecondary={previewSecondary}
+                    avatarAdjust={previewAdjust}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#475069]">
+                      {user ? 'Publicando como:' : 'Vista previa de autor:'}
+                    </p>
+                    <p className="text-sm font-bold text-[#121629] truncate">{previewName}</p>
+                    <p className="text-xs text-[#2541B2] truncate">{previewRoles}</p>
                   </div>
                 </div>
-
-                <label className="flex items-center gap-2 text-xs font-semibold text-[#121629] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useMaypopIdentity}
-                    onChange={(e) => setUseMaypopIdentity(e.target.checked)}
-                    className="rounded border-[#CBD2E6] text-[#E84E3C] focus:ring-[#E84E3C]"
-                  />
-                  Publicar usando la identidad oficial de Maypop
-                </label>
+                {user && (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="text-xs font-semibold text-[#121629] hover:underline shrink-0 cursor-pointer"
+                  >
+                    Editar marco
+                  </button>
+                )}
               </div>
 
               <label
@@ -624,7 +717,7 @@ export function CommunitySection({
 
                     {/* Body */}
                     <div className="p-6">
-                      {/* Maypop / Creator Avatar + Clickable Profile Header */}
+                      {/* Creator Avatar + Clickable Profile Header */}
                       <div className="flex items-center justify-between gap-3 mb-4">
                         <button
                           type="button"
@@ -636,6 +729,9 @@ export function CommunitySection({
                             src={authorProfile.avatarUrl}
                             name={authorProfile.username}
                             frame={authorProfile.avatarFrame}
+                            frameColorPrimary={authorProfile.frameColorPrimary}
+                            frameColorSecondary={authorProfile.frameColorSecondary}
+                            avatarAdjust={authorProfile.avatarAdjust}
                             size="md"
                           />
                           <div className="min-w-0">
@@ -758,13 +854,16 @@ export function CommunitySection({
                                       id: c.authorId,
                                       username: c.authorName,
                                       occupation: c.authorOccupation,
-                                      bio: MAYPOP_IDENTITY.bio,
-                                      avatarUrl: c.authorAvatar || MAYPOP_AVATAR_PATH,
-                                      avatarFrame: c.authorFrame || 'coral',
-                                      bannerUrl: MAYPOP_BANNER_PATH,
+                                      bio: ZARAVIA_RESIDENT_STUDIO.bio,
+                                      avatarUrl: c.authorAvatar || ZARAVIA_DEFAULT_AVATAR,
+                                      avatarAdjust: c.authorAvatarAdjust,
+                                      avatarFrame: c.authorFrame || 'doble_corona',
+                                      frameColorPrimary: c.authorFramePrimary,
+                                      frameColorSecondary: c.authorFrameSecondary,
+                                      bannerUrl: ZARAVIA_DEFAULT_BANNER,
                                       bannerKind: 'image',
                                       bannerColor: '#2541B2',
-                                      customStatus: MAYPOP_IDENTITY.customStatus,
+                                      customStatus: 'Participando en la comunidad de Zaravia',
                                       createdAt: c.createdAt,
                                     })
                                   }
@@ -773,7 +872,10 @@ export function CommunitySection({
                                   <AvatarBadge
                                     src={c.authorAvatar}
                                     name={c.authorName}
-                                    frame={c.authorFrame || 'coral'}
+                                    frame={c.authorFrame || 'doble_corona'}
+                                    frameColorPrimary={c.authorFramePrimary}
+                                    frameColorSecondary={c.authorFrameSecondary}
+                                    avatarAdjust={c.authorAvatarAdjust}
                                     size="sm"
                                   />
                                   <span className="font-semibold text-[#121629]">{c.authorName}</span>
@@ -877,13 +979,16 @@ export function CommunitySection({
                       id: wc.authorId,
                       username: wc.authorName,
                       occupation: wc.authorOccupation,
-                      bio: MAYPOP_IDENTITY.bio,
-                      avatarUrl: wc.authorAvatar || MAYPOP_AVATAR_PATH,
-                      avatarFrame: wc.authorFrame || 'coral',
-                      bannerUrl: MAYPOP_BANNER_PATH,
+                      bio: ZARAVIA_RESIDENT_STUDIO.bio,
+                      avatarUrl: wc.authorAvatar || ZARAVIA_DEFAULT_AVATAR,
+                      avatarAdjust: wc.authorAvatarAdjust,
+                      avatarFrame: wc.authorFrame || 'doble_corona',
+                      frameColorPrimary: wc.authorFramePrimary,
+                      frameColorSecondary: wc.authorFrameSecondary,
+                      bannerUrl: ZARAVIA_DEFAULT_BANNER,
                       bannerKind: 'image',
                       bannerColor: '#2541B2',
-                      customStatus: MAYPOP_IDENTITY.customStatus,
+                      customStatus: 'Creando en Zaravia',
                       createdAt: wc.createdAt,
                     })
                   }
@@ -892,7 +997,10 @@ export function CommunitySection({
                   <AvatarBadge
                     src={wc.authorAvatar}
                     name={wc.authorName}
-                    frame={wc.authorFrame || 'coral'}
+                    frame={wc.authorFrame || 'doble_corona'}
+                    frameColorPrimary={wc.authorFramePrimary}
+                    frameColorSecondary={wc.authorFrameSecondary}
+                    avatarAdjust={wc.authorAvatarAdjust}
                     size="sm"
                   />
                   <span className="font-semibold text-[#121629]">{wc.authorName}</span>

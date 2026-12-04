@@ -120,10 +120,10 @@ export function ExploreSection({
                 <article
                   key={idea.id}
                   id={`idea-${idea.id}`}
-                  className={`bg-[#F6F7FB] rounded-2xl p-6 flex flex-col justify-between gap-5 transition-all ${
+                  className={`bg-[#F6F7FB] hover:bg-white rounded-2xl p-6 flex flex-col justify-between gap-5 transition-all ${
                     highlightedId === idea.id
-                      ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
-                      : 'border border-[#E2E6F0]'
+                      ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15 bg-white'
+                      : 'border border-[#E2E6F0] hover:border-[#CBD2E6] hover:shadow-sm'
                   }`}
                 >
                   <div>

@@ -22,6 +22,80 @@
   }
 }
 
+@keyframes zaravia-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes zaravia-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes zaravia-float-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes zaravia-wing-breathe {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.045) rotate(2deg);
+  }
+}
+
+@keyframes zaravia-spark-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.frame-spin-slow {
+  animation: zaravia-spin-slow 14s linear infinite;
+  transform-origin: center;
+}
+
+.frame-spin-reverse {
+  animation: zaravia-spin-reverse 10s linear infinite;
+  transform-origin: center;
+}
+
+.frame-float-pulse {
+  animation: zaravia-float-pulse 3.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.frame-wing-breathe {
+  animation: zaravia-wing-breathe 3.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.frame-spark-twinkle {
+  animation: zaravia-spark-twinkle 2.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

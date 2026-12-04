@@ -1,31 +1,44 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Download,
+  ExternalLink,
   FileCode2,
+  GitCompare,
+  Globe,
   Layers,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
+  SlidersHorizontal,
   UploadCloud,
   Wand2,
   Wrench,
 } from 'lucide-react';
 import type {
+  CustomIdeaVersion,
   FindingCategory,
   FindingSeverity,
   FindingStatus,
   IdeaPackage,
+  ImprovedVersionSnapshot,
   ImprovementAudit,
   ImprovementFinding,
+  ReformulatePreset,
 } from '../types';
 import {
+  buildStaticCustomIdeaVersion,
   buildStaticFindingDeepDive,
   buildStaticImprovementAudit,
+  buildStaticReformulatedVersion,
   buildStaticRemediationZip,
+  isNonJsonApiResponse,
   isStaticPagesHost,
+  REFORMULATE_PRESET_META,
 } from '../utils/staticFallback';
 
 interface ImproveSectionProps {
@@ -33,14 +46,15 @@ interface ImproveSectionProps {
   onClearPrefilledIdea: () => void;
 }
 
-const LOCAL_STORAGE_KEY = 'zaravia_audits_v1';
+const LOCAL_STORAGE_KEY = 'zaravia_audits_v2';
 
 const PIPELINE_STEPS = [
   { name: 'Detector de Contenido', role: 'Identifica código, texto, imagen, audio o paquete' },
+  { name: 'Investigador Web de Referentes', role: 'Busca en la web estándares y ejemplos relevantes' },
   { name: 'Inspector de Errores y Mantenimiento', role: 'Busca fallos técnicos, huecos y deuda' },
   { name: 'Director de Diseño e Identidad', role: 'Refuerza estilo propio, UX y estética' },
   { name: 'Estratega de Mecánica y Producto', role: 'Pulimenta reglas, ritmo y propuesta de valor' },
-  { name: 'Verificador de Prompt Especializado', role: 'Audita y calibra el prompt maestro final' },
+  { name: 'Verificador de Prompt Especializado', role: 'Audita el prompt maestro y sintetiza la comparativa' },
 ];
 
 const CATEGORY_LABELS: Record<FindingCategory, string> = {
@@ -65,7 +79,7 @@ const STATUS_OPTIONS: Array<{ value: FindingStatus; label: string }> = [
 
 function loadLocalAudits(): ImprovementAudit[] {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem('zaravia_audits_v1');
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -104,6 +118,9 @@ function mergeAudits(serverAudits: ImprovementAudit[], localAudits: ImprovementA
     byId.set(srv.id, {
       ...srv,
       remediation: srv.remediation || loc.remediation,
+      versions: (srv.versions?.length ? srv.versions : loc.versions) ?? [],
+      customVersions: (srv.customVersions?.length ? srv.customVersions : loc.customVersions) ?? [],
+      originalIdeaSnapshot: srv.originalIdeaSnapshot || loc.originalIdeaSnapshot,
       findings: mergedFindings,
     });
   }
@@ -138,12 +155,25 @@ export function ImproveSection({
   const [applyingFixesId, setApplyingFixesId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState('');
 
+  // Comparison & Version Selection State
+  const [activeVersionNum, setActiveVersionNum] = useState<number>(1);
+  const [selectedChangeIds, setSelectedChangeIds] = useState<string[]>([]);
+  const [customVersionName, setCustomVersionName] = useState('');
+  const [customVersionNote, setCustomVersionNote] = useState('');
+  const [creatingCustomVersion, setCreatingCustomVersion] = useState(false);
+  const [customVersionError, setCustomVersionError] = useState('');
+
+  // Quick Reformulation State
+  const [reformulatePreset, setReformulatePreset] = useState<ReformulatePreset>('sorprendente');
+  const [reformulateNote, setReformulateNote] = useState('');
+  const [reformulating, setReformulating] = useState(false);
+  const [reformulateError, setReformulateError] = useState('');
+
   const [statusFilter, setStatusFilter] = useState<'all' | FindingStatus>('all');
   const [loadingDeepDiveId, setLoadingDeepDiveId] = useState<string | null>(null);
   const [expandedDeepDiveIds, setExpandedDeepDiveIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Keep references to uploaded browser files for static mode remediation
   const uploadedFilesMapRef = useRef<Map<string, File>>(new Map());
 
   useEffect(() => {
@@ -166,7 +196,7 @@ export function ImproveSection({
     if (!scanning) return;
     const timer = window.setInterval(() => {
       setActiveAgentIdx((prev) => (prev + 1) % PIPELINE_STEPS.length);
-    }, 650);
+    }, 620);
     return () => window.clearInterval(timer);
   }, [scanning]);
 
@@ -176,9 +206,7 @@ export function ImproveSection({
       if (isStaticPagesHost()) return;
       try {
         const res = await fetch('/api/improve');
-        if (!res.ok) return;
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) return;
+        if (!res.ok || isNonJsonApiResponse(res)) return;
         const data = await res.json();
         if (!active) return;
         const serverList = Array.isArray(data.audits) ? (data.audits as ImprovementAudit[]) : [];
@@ -200,6 +228,42 @@ export function ImproveSection({
     () => audits.find((a) => a.id === selectedAuditId) ?? audits[0] ?? null,
     [audits, selectedAuditId]
   );
+
+  // Ensure older local audits still display a clean comparison snapshot
+  const resolvedVersions = useMemo<ImprovedVersionSnapshot[]>(() => {
+    if (!currentAudit) return [];
+    if (currentAudit.versions && currentAudit.versions.length > 0) {
+      return currentAudit.versions;
+    }
+    const synthesized = buildStaticImprovementAudit({
+      projectTitle: currentAudit.title,
+      ideaText: currentAudit.inputPreview,
+      fileName: currentAudit.fileName,
+    });
+    return synthesized.versions ?? [];
+  }, [currentAudit]);
+
+  const activeVersion = useMemo<ImprovedVersionSnapshot | null>(() => {
+    if (resolvedVersions.length === 0) return null;
+    return (
+      resolvedVersions.find((v) => v.versionNumber === activeVersionNum) ??
+      resolvedVersions[resolvedVersions.length - 1]
+    );
+  }, [resolvedVersions, activeVersionNum]);
+
+  useEffect(() => {
+    if (!currentAudit) return;
+    const latestNum = resolvedVersions[resolvedVersions.length - 1]?.versionNumber ?? 1;
+    setActiveVersionNum(latestNum);
+  }, [currentAudit?.id]);
+
+  useEffect(() => {
+    if (!activeVersion) {
+      setSelectedChangeIds([]);
+      return;
+    }
+    setSelectedChangeIds(activeVersion.changes.map((c) => c.id));
+  }, [activeVersion?.versionNumber, currentAudit?.id]);
 
   const statusCounts = useMemo(() => {
     const counts = { pendiente: 0, en_curso: 0, resuelto: 0 };
@@ -245,6 +309,8 @@ export function ImproveSection({
 
     setScanError('');
     setApplyError('');
+    setReformulateError('');
+    setCustomVersionError('');
     setScanning(true);
     setActiveAgentIdx(0);
 
@@ -264,6 +330,7 @@ export function ImproveSection({
         }
         commitAuditsUpdate((prev) => [fallbackAudit, ...prev]);
         setSelectedAuditId(fallbackAudit.id);
+        setActiveVersionNum(1);
         setProjectFile(null);
         onClearPrefilledIdea();
         return;
@@ -281,8 +348,7 @@ export function ImproveSection({
         body: formData,
       });
 
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
+      if (isNonJsonApiResponse(res)) {
         const fallbackAudit = buildStaticImprovementAudit({
           projectTitle,
           ideaText,
@@ -294,6 +360,7 @@ export function ImproveSection({
         }
         commitAuditsUpdate((prev) => [fallbackAudit, ...prev]);
         setSelectedAuditId(fallbackAudit.id);
+        setActiveVersionNum(1);
         setProjectFile(null);
         onClearPrefilledIdea();
         return;
@@ -310,12 +377,164 @@ export function ImproveSection({
       }
       commitAuditsUpdate((prev) => [newAudit, ...prev.filter((a) => a.id !== newAudit.id)]);
       setSelectedAuditId(newAudit.id);
+      setActiveVersionNum(newAudit.versions?.[0]?.versionNumber ?? 1);
       setProjectFile(null);
       onClearPrefilledIdea();
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Error al escanear tu proyecto.');
     } finally {
       setScanning(false);
+    }
+  }
+
+  async function handleReformulate(presetOverride?: ReformulatePreset) {
+    if (!currentAudit || reformulating) return;
+    const chosenPreset = presetOverride ?? reformulatePreset;
+    setReformulatePreset(chosenPreset);
+    setReformulateError('');
+    setReformulating(true);
+
+    try {
+      if (isStaticPagesHost()) {
+        await new Promise((r) => setTimeout(r, 420));
+        const nextSnap = buildStaticReformulatedVersion(currentAudit, chosenPreset, reformulateNote);
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === currentAudit.id
+              ? { ...a, versions: [...(a.versions ?? resolvedVersions), nextSnap] }
+              : a
+          )
+        );
+        setActiveVersionNum(nextSnap.versionNumber);
+        return;
+      }
+
+      const res = await fetch(`/api/improve/${currentAudit.id}/reformulate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          preset: chosenPreset,
+          customNote: reformulateNote.trim() || undefined,
+        }),
+      });
+
+      if (isNonJsonApiResponse(res)) {
+        const nextSnap = buildStaticReformulatedVersion(currentAudit, chosenPreset, reformulateNote);
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === currentAudit.id
+              ? { ...a, versions: [...(a.versions ?? resolvedVersions), nextSnap] }
+              : a
+          )
+        );
+        setActiveVersionNum(nextSnap.versionNumber);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo reformular la versión mejorada.');
+      }
+
+      const updatedAudit = data.audit as ImprovementAudit;
+      const newVersion = data.version as ImprovedVersionSnapshot;
+      commitAuditsUpdate((prev) =>
+        prev.map((a) => (a.id === updatedAudit.id ? updatedAudit : a))
+      );
+      setActiveVersionNum(newVersion.versionNumber);
+    } catch (err) {
+      setReformulateError(err instanceof Error ? err.message : 'Error al reformular la propuesta.');
+    } finally {
+      setReformulating(false);
+    }
+  }
+
+  function toggleSelectedChange(changeId: string) {
+    setSelectedChangeIds((prev) =>
+      prev.includes(changeId) ? prev.filter((id) => id !== changeId) : [...prev, changeId]
+    );
+  }
+
+  async function handleCreateCustomVersion() {
+    if (!currentAudit || !activeVersion || creatingCustomVersion) return;
+    if (selectedChangeIds.length === 0) {
+      setCustomVersionError('Marca al menos un cambio en la comparativa para armar tu versión personalizada.');
+      return;
+    }
+
+    setCustomVersionError('');
+    setCreatingCustomVersion(true);
+
+    try {
+      if (isStaticPagesHost()) {
+        await new Promise((r) => setTimeout(r, 320));
+        const customVer = buildStaticCustomIdeaVersion({
+          audit: currentAudit,
+          sourceVersion: activeVersion,
+          selectedChangeIds,
+          customName: customVersionName,
+          customNote: customVersionNote,
+        });
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === currentAudit.id
+              ? { ...a, customVersions: [customVer, ...(a.customVersions ?? [])] }
+              : a
+          )
+        );
+        setCustomVersionName('');
+        setCustomVersionNote('');
+        return;
+      }
+
+      const res = await fetch(`/api/improve/${currentAudit.id}/custom-version`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceVersionNumber: activeVersion.versionNumber,
+          selectedChangeIds,
+          customName: customVersionName.trim() || undefined,
+          customNote: customVersionNote.trim() || undefined,
+        }),
+      });
+
+      if (isNonJsonApiResponse(res)) {
+        const customVer = buildStaticCustomIdeaVersion({
+          audit: currentAudit,
+          sourceVersion: activeVersion,
+          selectedChangeIds,
+          customName: customVersionName,
+          customNote: customVersionNote,
+        });
+        commitAuditsUpdate((prev) =>
+          prev.map((a) =>
+            a.id === currentAudit.id
+              ? { ...a, customVersions: [customVer, ...(a.customVersions ?? [])] }
+              : a
+          )
+        );
+        setCustomVersionName('');
+        setCustomVersionNote('');
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo generar la versión personalizada.');
+      }
+
+      const updatedAudit = data.audit as ImprovementAudit;
+      commitAuditsUpdate((prev) =>
+        prev.map((a) => (a.id === updatedAudit.id ? updatedAudit : a))
+      );
+      setCustomVersionName('');
+      setCustomVersionNote('');
+    } catch (err) {
+      setCustomVersionError(
+        err instanceof Error ? err.message : 'Error al crear versión personalizada.'
+      );
+    } finally {
+      setCreatingCustomVersion(false);
     }
   }
 
@@ -347,8 +566,7 @@ export function ImproveSection({
         method: 'POST',
       });
 
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
+      if (isNonJsonApiResponse(res)) {
         const remediation = await buildStaticRemediationZip(audit, localFile);
         commitAuditsUpdate((prev) =>
           prev.map((a) =>
@@ -444,8 +662,7 @@ export function ImproveSection({
       const res = await fetch(`/api/improve/${audit.id}/findings/${finding.id}/detail`, {
         method: 'POST',
       });
-      const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json') || !res.ok) {
+      if (isNonJsonApiResponse(res) || !res.ok) {
         const deepDive = buildStaticFindingDeepDive(audit, finding);
         commitAuditsUpdate((prev) =>
           prev.map((a) =>
@@ -487,19 +704,26 @@ export function ImproveSection({
     currentAudit && (currentAudit.hasUploadedFile || currentAudit.fileName)
   );
 
+  const originalRawText =
+    currentAudit?.originalIdeaSnapshot?.rawText ||
+    currentAudit?.inputPreview ||
+    '';
+
+  const customVersionsList: CustomIdeaVersion[] = currentAudit?.customVersions ?? [];
+
   return (
-    <section id="mejorar" className="py-12 sm:py-16 border-b border-[#E2E6F0] bg-white">
+    <section id="mejorar" className="py-14 sm:py-18 border-b border-[#E2E6F0] bg-white">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-10">
         {/* Header */}
         <div className="max-w-3xl">
           <p className="text-sm font-semibold text-[#E84E3C] mb-2">
-            Auditoría multiagente de refuerzo, mantenimiento e identidad
+            Auditoría multiagente con investigación web, comparativa y versiones a medida
           </p>
           <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
             Laboratorio para Mejorar Tu Idea o Proyecto
           </h2>
           <p className="text-base text-[#475069] mt-2">
-            Envía una idea vaga, código fuente, un archivo .zip o un boceto. Cinco subagentes detectan el formato, escanean mejoras necesarias (errores, diseño, estrategia e identidad), verifican un prompt maestro y, si subiste un archivo o .zip, pueden generar las correcciones aplicadas y devolverte el paquete listo.
+            Envía una idea, código o archivo .zip. Seis subagentes investigan referentes web, detectan mejoras técnicas/estéticas, comparan tu versión original frente a la mejorada, te dejan elegir qué cambios conservar sin tocar tu original y reformulan en segundos.
           </p>
         </div>
 
@@ -585,7 +809,7 @@ export function ImproveSection({
               className="w-full py-3.5 px-6 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <Wrench className={`w-4 h-4 ${scanning ? 'animate-spin' : ''}`} />
-              {scanning ? 'Escaneando con 5 subagentes...' : 'Escanear y mejorar con subagentes'}
+              {scanning ? 'Investigando y escaneando con 6 subagentes...' : 'Escanear, investigar en web y mejorar'}
             </button>
           </form>
 
@@ -593,7 +817,7 @@ export function ImproveSection({
           <div className="lg:col-span-5 bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-lg font-bold text-[#121629]">
-                Escuadrón de subagentes auditores
+                Escuadrón de subagentes
               </h3>
               <span className="text-xs font-semibold text-[#2541B2]">
                 {scanning ? 'Análisis activo' : 'En espera'}
@@ -607,7 +831,7 @@ export function ImproveSection({
                 );
                 const isRunningThis = scanning && activeAgentIdx === idx;
                 return (
-                  <div key={step.name} className="py-3 flex items-start justify-between gap-3">
+                  <div key={step.name} className="py-2.5 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#121629]">{step.name}</p>
                       <p className="text-xs text-[#475069]">{step.role}</p>
@@ -658,7 +882,7 @@ export function ImproveSection({
 
         {/* Active Audit Result View */}
         {currentAudit && (
-          <div className="space-y-8 pt-4 border-t border-[#E2E6F0]">
+          <div className="space-y-8 pt-6 border-t border-[#E2E6F0]">
             {/* Detection + Progress Summary Strip */}
             <div className="bg-[#121629] text-white rounded-2xl p-6 sm:p-7 flex flex-col gap-5">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -789,6 +1013,408 @@ export function ImproveSection({
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ================================================================= */}
+            {/* NEW: Original vs Improved Comparison + Web Research + Custom Merge */}
+            {/* ================================================================= */}
+            {activeVersion && (
+              <div className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 sm:p-8 space-y-7">
+                {/* Header + Version Switcher */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-[#2541B2] inline-flex items-center gap-1.5">
+                      <GitCompare className="w-4 h-4" />
+                      Comparativa no destructiva · Tu idea original permanece intacta
+                    </p>
+                    <h4 className="font-display text-2xl font-extrabold text-[#121629]">
+                      Idea Original vs. Propuesta Mejorada
+                    </h4>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-[#E2E6F0] rounded-xl w-fit">
+                    {resolvedVersions.map((ver) => (
+                      <button
+                        key={ver.versionNumber}
+                        type="button"
+                        onClick={() => setActiveVersionNum(ver.versionNumber)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          ver.versionNumber === activeVersion.versionNumber
+                            ? 'bg-[#121629] text-white'
+                            : 'text-[#475069] hover:text-[#121629]'
+                        }`}
+                      >
+                        v{ver.versionNumber} · {ver.presetLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Side-by-Side Original vs Improved Overview */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {/* Original Intact Column */}
+                  <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 flex flex-col justify-between gap-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#475069]">
+                          Idea Original (Intacta)
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#0F8B7D]">
+                          Base protegida
+                        </span>
+                      </div>
+                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                        {currentAudit.originalIdeaSnapshot?.title || currentAudit.title}
+                      </h5>
+                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#323A52] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl p-4 leading-relaxed max-h-56 overflow-y-auto">
+                        {originalRawText}
+                      </pre>
+                    </div>
+
+                    {currentAudit.originalIdeaSnapshot?.weakPoints &&
+                      currentAudit.originalIdeaSnapshot.weakPoints.length > 0 && (
+                        <div className="pt-3 border-t border-[#E2E6F0]">
+                          <p className="text-xs font-semibold text-[#E84E3C] mb-1.5">
+                            Puntos a reforzar detectados en el original:
+                          </p>
+                          <ul className="space-y-1 text-xs text-[#475069]">
+                            {currentAudit.originalIdeaSnapshot.weakPoints.map((wp, i) => (
+                              <li key={i}>• {wp}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                  </div>
+
+                  {/* Improved Proposal Column */}
+                  <div className="bg-white border-2 border-[#2541B2]/35 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#2541B2]">
+                          Versión Mejorada v{activeVersion.versionNumber} · {activeVersion.presetLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(
+                              activeVersion.improvedFullText,
+                              `improved-v${activeVersion.versionNumber}`
+                            )
+                          }
+                          className="px-2.5 py-1 bg-[#121629] hover:bg-[#1E2440] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedId === `improved-v${activeVersion.versionNumber}` ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-400" />
+                              Copiado
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              Copiar
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                        {activeVersion.headline}
+                      </h5>
+                      <p className="text-xs sm:text-sm font-medium text-[#121629] bg-[#EEF2FF] border border-[#DCE3FA] rounded-xl p-3 leading-relaxed">
+                        {activeVersion.elevatedConcept}
+                      </p>
+                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl p-4 leading-relaxed max-h-48 overflow-y-auto">
+                        {activeVersion.improvedFullText}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+
+                {/* What Web Research Contributed */}
+                <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[#0F8B7D]" />
+                    <h5 className="font-display text-base font-bold text-[#121629]">
+                      Qué aportó la investigación web a esta mejora
+                    </h5>
+                  </div>
+                  <p className="text-sm text-[#323A52] leading-relaxed">
+                    {activeVersion.webResearchSummary}
+                  </p>
+                  {activeVersion.webInsights.length > 0 && (
+                    <ul className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {activeVersion.webInsights.map((insight, idx) => (
+                        <li
+                          key={idx}
+                          className="p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-xs text-[#121629] leading-relaxed"
+                        >
+                          <span className="font-mono-tabular font-bold text-[#0F8B7D] mr-1.5">
+                            0{idx + 1}.
+                          </span>
+                          {insight}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {activeVersion.webSources && activeVersion.webSources.length > 0 && (
+                    <div className="pt-2 border-t border-[#EEF1F8] flex flex-wrap gap-3">
+                      {activeVersion.webSources.map((src) => (
+                        <a
+                          key={src.uri}
+                          href={src.uri}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span className="truncate max-w-[260px]">{src.title}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Change-by-Change Diff with Selective Checkboxes */}
+                <div className="space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                        Cambios detallados — marca cuáles quieres conservar
+                      </h5>
+                      <p className="text-xs text-[#475069]">
+                        Selecciona solo las mejoras que encajen contigo para armar una versión personalizada sin modificar tu original.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedChangeIds(activeVersion.changes.map((c) => c.id))}
+                        className="text-[#2541B2] hover:underline cursor-pointer"
+                      >
+                        Marcar todos
+                      </button>
+                      <span className="text-[#CBD2E6]">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedChangeIds([])}
+                        className="text-[#475069] hover:text-[#121629] cursor-pointer"
+                      >
+                        Desmarcar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {activeVersion.changes.map((ch) => {
+                      const isChecked = selectedChangeIds.includes(ch.id);
+                      return (
+                        <div
+                          key={ch.id}
+                          className={`rounded-2xl border p-4 sm:p-5 transition-colors bg-white ${
+                            isChecked ? 'border-[#2541B2]' : 'border-[#E2E6F0] opacity-85'
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                            <span className="font-display text-base font-bold text-[#121629]">
+                              {ch.area}
+                            </span>
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#121629] cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleSelectedChange(ch.id)}
+                                className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                              />
+                              Conservar este cambio
+                            </label>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                            <div className="p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#475069] mb-1">
+                                Antes (Original)
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#323A52] leading-relaxed">
+                                {ch.beforeText}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-[#EEF7F5]/60 border border-[#0F8B7D]/30">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F8B7D] mb-1 flex items-center gap-1">
+                                Después (Propuesta)
+                                <ArrowRight className="w-3 h-3" />
+                              </p>
+                              <p className="text-xs sm:text-sm text-[#121629] font-medium leading-relaxed">
+                                {ch.afterText}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[#475069]">
+                            <p>
+                              <span className="font-semibold text-[#121629]">Por qué mejora: </span>
+                              {ch.changeReason}
+                            </p>
+                            <p>
+                              <span className="font-semibold text-[#0F8B7D]">Aporte web: </span>
+                              {ch.webContribution}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Custom Version Builder (Non-destructive) */}
+                <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h5 className="font-display text-base font-bold text-[#121629] inline-flex items-center gap-2">
+                        <SlidersHorizontal className="w-4 h-4 text-[#E84E3C]" />
+                        Crear versión personalizada con los cambios elegidos
+                      </h5>
+                      <p className="text-xs text-[#475069] mt-0.5">
+                        Combina únicamente los {selectedChangeIds.length} cambios marcados sobre tu idea original (sin sobrescribirla).
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <input
+                      type="text"
+                      value={customVersionName}
+                      onChange={(e) => setCustomVersionName(e.target.value)}
+                      placeholder="Nombre de esta mezcla (ej. Versión híbrida ligera)"
+                      className="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    />
+                    <input
+                      type="text"
+                      value={customVersionNote}
+                      onChange={(e) => setCustomVersionNote(e.target.value)}
+                      placeholder="Nota propia opcional (ej. mantener humor intacto)"
+                      className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCreateCustomVersion}
+                      disabled={creatingCustomVersion}
+                      className="sm:col-span-3 px-4 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {creatingCustomVersion ? 'Sintetizando...' : 'Crear versión personalizada'}
+                    </button>
+                  </div>
+
+                  {customVersionError && (
+                    <p className="text-xs text-rose-700">{customVersionError}</p>
+                  )}
+
+                  {customVersionsList.length > 0 && (
+                    <div className="pt-4 border-t border-[#E2E6F0] space-y-3">
+                      <p className="text-xs font-semibold text-[#475069]">
+                        Versiones personalizadas guardadas ({customVersionsList.length})
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {customVersionsList.map((cv) => (
+                          <div
+                            key={cv.id}
+                            className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <p className="font-display text-sm font-bold text-[#121629]">
+                                  {cv.name}
+                                </p>
+                                <p className="text-[11px] text-[#475069]">
+                                  Basada en original + {cv.selectedChangeIds.length} mejoras de v{cv.sourceVersionNumber}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(cv.synthesizedText, `cv-${cv.id}`)}
+                                className="px-2.5 py-1 bg-white border border-[#E2E6F0] hover:bg-[#EEF1F8] text-[#121629] text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedId === `cv-${cv.id}` ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-[#0F8B7D]" />
+                                    Copiado
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" />
+                                    Copiar
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            <pre className="whitespace-pre-wrap font-sans text-xs text-[#121629] bg-white border border-[#E2E6F0] rounded-lg p-3 leading-relaxed max-h-44 overflow-y-auto">
+                              {cv.synthesizedText}
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick Iterative Reformulation Bar */}
+                <div className="bg-[#121629] text-white rounded-2xl p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h5 className="font-display text-lg font-bold inline-flex items-center gap-2">
+                        <RefreshCw className={`w-4 h-4 text-[#E89B26] ${reformulating ? 'animate-spin' : ''}`} />
+                        ¿No te convence todavía? Reformula con un toque rápido
+                      </h5>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Genera una nueva propuesta iterativa (v{resolvedVersions.length + 1}) eligiendo una dirección o escribiendo un ajuste puntual.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {REFORMULATE_PRESET_META.map((preset) => {
+                      const active = reformulatePreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleReformulate(preset.id)}
+                          disabled={reformulating}
+                          title={preset.hint}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#E84E3C] text-white'
+                              : 'bg-white/10 hover:bg-white/20 text-slate-100'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      value={reformulateNote}
+                      onChange={(e) => setReformulateNote(e.target.value)}
+                      placeholder="Ajuste adicional opcional (ej. enfócala a partidas rápidas de 2 jugadores)..."
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E89B26]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleReformulate()}
+                      disabled={reformulating}
+                      className="px-5 py-2.5 bg-[#E89B26] hover:bg-[#D48918] disabled:opacity-60 text-[#121629] text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${reformulating ? 'animate-spin' : ''}`} />
+                      {reformulating ? 'Reformulando propuesta...' : 'Volver a mejorar / Reformular'}
+                    </button>
+                  </div>
+
+                  {reformulateError && (
+                    <p className="text-xs text-rose-300">{reformulateError}</p>
+                  )}
+                </div>
               </div>
             )}
 

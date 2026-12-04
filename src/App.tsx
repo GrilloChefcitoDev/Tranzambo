@@ -10,8 +10,20 @@ import type {
   WallComment,
 } from './types';
 import { ambientAudio, MUSIC_GENRES } from './utils/ambientMusic';
-import { MAYPOP_IDENTITY } from './utils/profileFrames';
-import { isStaticPagesHost, STATIC_SEED_IDEAS } from './utils/staticFallback';
+import {
+  isNonJsonApiResponse,
+  isStaticPagesHost,
+  loadStaticPublications,
+  loadStaticRatedIdeas,
+  loadStaticWallComments,
+  saveStaticPublications,
+  saveStaticRatedIdeas,
+  STATIC_SEED_IDEAS,
+  STATIC_SEED_PUBLICATIONS,
+  STATIC_SEED_WALL_COMMENTS,
+  staticClearSession,
+  staticRestoreSession,
+} from './utils/staticFallback';
 import { IntroSplash } from './components/IntroSplash';
 import { Header, type SearchJumpTarget } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
@@ -24,6 +36,8 @@ import { MusicSection } from './components/MusicSection';
 import { AuthModal } from './components/AuthModal';
 import { ProfileCardModal } from './components/ProfileCardModal';
 import { OnboardingTour } from './components/OnboardingTour';
+
+const EXPRESS_TOKEN_KEY = 'zaravia_express_token_v1';
 
 export default function App() {
   const [introOpen, setIntroOpen] = useState(true);
@@ -51,84 +65,74 @@ export default function App() {
 
   const voterKey = user?.id ?? guestVoterId;
 
+  // Restore session across reloads (both static GitHub Pages/Vercel & Express full-stack)
+  useEffect(() => {
+    const localSession = staticRestoreSession();
+    if (isStaticPagesHost()) {
+      if (localSession) {
+        setUser(localSession.user);
+        setToken(localSession.token);
+      }
+      return;
+    }
+
+    let savedExpressToken: string | null = null;
+    try {
+      savedExpressToken = localStorage.getItem(EXPRESS_TOKEN_KEY);
+    } catch {
+      savedExpressToken = null;
+    }
+
+    if (!savedExpressToken) {
+      if (localSession) {
+        setUser(localSession.user);
+        setToken(localSession.token);
+      }
+      return;
+    }
+
+    let active = true;
+    fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${savedExpressToken}` },
+    })
+      .then(async (res) => {
+        if (!active) return;
+        if (isNonJsonApiResponse(res)) {
+          if (localSession) {
+            setUser(localSession.user);
+            setToken(localSession.token);
+          }
+          return;
+        }
+        if (!res.ok) {
+          localStorage.removeItem(EXPRESS_TOKEN_KEY);
+          return;
+        }
+        const data = await res.json();
+        if (data.user) {
+          setUser(data.user);
+          setToken(savedExpressToken);
+        }
+      })
+      .catch(() => {
+        if (localSession && active) {
+          setUser(localSession.user);
+          setToken(localSession.token);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadFeed = useCallback(async () => {
     setLoadingFeed(true);
     try {
       if (isStaticPagesHost()) {
-        setRatedIdeas(STATIC_SEED_IDEAS);
-        setPublications([
-          {
-            id: 'static-pub-1',
-            authorId: MAYPOP_IDENTITY.id,
-            authorName: 'Maypop',
-            authorOccupation: MAYPOP_IDENTITY.occupation,
-            authorAgeGroup: 'adult',
-            authorAvatar: MAYPOP_IDENTITY.avatarUrl,
-            authorFrame: 'coral',
-            authorBannerUrl: MAYPOP_IDENTITY.bannerUrl,
-            authorBannerKind: 'image',
-            authorBannerColor: MAYPOP_IDENTITY.bannerColor,
-            authorBio: MAYPOP_IDENTITY.bio,
-            authorStatus: MAYPOP_IDENTITY.customStatus,
-            title: 'Solvanya — Cómic de esgrima orbital y parlamento costero',
-            category: 'Historieta / Cómic',
-            relatedThemes: ['Deportes', 'Ficción', 'Política'],
-            description:
-              'Guion ilustrado nacido en la ruleta de Zaravia donde una final olímpica de esgrima decide qué ciudad flotante conserva su derecho al voto.',
-            ideaSummary:
-              'Nombre: Solvanya · Elementos: Florete eléctrico, satélite de cristal, boleta electoral, acordeón de viaje',
-            mediaUrl: '/src/assets/images/zaravia_seed_solvanya_1796236368136.jpg',
-            mediaKind: 'image',
-            mediaName: 'zaravia_seed_solvanya.jpg',
-            mediaSize: 420000,
-            likes: ['seed-2'],
-            ratings: { 'seed-2': 9 },
-            commentCount: 1,
-            createdAt: '2026-11-28T16:20:00.000Z',
-          },
-          {
-            id: 'static-pub-2',
-            authorId: MAYPOP_IDENTITY.id,
-            authorName: 'Maypop',
-            authorOccupation: MAYPOP_IDENTITY.occupation,
-            authorAgeGroup: 'adult',
-            authorAvatar: MAYPOP_IDENTITY.avatarUrl,
-            authorFrame: 'gold',
-            authorBannerUrl: MAYPOP_IDENTITY.bannerUrl,
-            authorBannerKind: 'image',
-            authorBannerColor: MAYPOP_IDENTITY.bannerColor,
-            authorBio: MAYPOP_IDENTITY.bio,
-            authorStatus: 'Diseñando niveles musicales',
-            title: 'Kirella — Prototipo táctico de fútbol callejero y ópera',
-            category: 'Videojuego',
-            relatedThemes: ['Deportes', 'Música', 'Cultura'],
-            description:
-              'Concepto jugable donde los pases de un partido callejero activan compases musicales que hacen florecer obstáculos en el escenario.',
-            ideaSummary:
-              'Nombre: Kirella · Elementos: Balón cosido a mano, partitura de soprano, helecho luminoso, cronómetro roto',
-            mediaUrl: '/src/assets/images/zaravia_seed_kirella_1796236369721.jpg',
-            mediaKind: 'image',
-            mediaName: 'zaravia_seed_kirella.jpg',
-            mediaSize: 440000,
-            likes: ['seed-1'],
-            ratings: { 'seed-1': 9 },
-            commentCount: 0,
-            createdAt: '2026-11-30T11:05:00.000Z',
-          },
-        ]);
-        setWallComments([
-          {
-            id: 'static-wall-1',
-            authorId: MAYPOP_IDENTITY.id,
-            authorName: 'Maypop',
-            authorOccupation: MAYPOP_IDENTITY.occupation,
-            authorAvatar: MAYPOP_IDENTITY.avatarUrl,
-            authorFrame: 'coral',
-            topicTag: 'Mezclas Locas',
-            text: 'Ayer la ruleta me mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió mi mejor diseño de personajes del mes.',
-            createdAt: '2026-12-01T14:30:00.000Z',
-          },
-        ]);
+        setRatedIdeas(loadStaticRatedIdeas());
+        setPublications(loadStaticPublications());
+        setWallComments(loadStaticWallComments());
         return;
       }
 
@@ -138,22 +142,30 @@ export default function App() {
         fetch('/api/wall-comments'),
       ]);
 
-      if (pubRes.ok && (pubRes.headers.get('content-type') || '').includes('application/json')) {
+      if (!isNonJsonApiResponse(pubRes) && pubRes.ok) {
         const pubData = await pubRes.json();
-        setPublications(pubData.publications ?? []);
-      }
-      if (ideasRes.ok && (ideasRes.headers.get('content-type') || '').includes('application/json')) {
-        const ideasData = await ideasRes.json();
-        setRatedIdeas(ideasData.ideas ?? []);
+        setPublications(pubData.publications ?? STATIC_SEED_PUBLICATIONS);
       } else {
-        setRatedIdeas(STATIC_SEED_IDEAS);
+        setPublications(loadStaticPublications());
       }
-      if (wallRes.ok && (wallRes.headers.get('content-type') || '').includes('application/json')) {
+
+      if (!isNonJsonApiResponse(ideasRes) && ideasRes.ok) {
+        const ideasData = await ideasRes.json();
+        setRatedIdeas(ideasData.ideas ?? STATIC_SEED_IDEAS);
+      } else {
+        setRatedIdeas(loadStaticRatedIdeas());
+      }
+
+      if (!isNonJsonApiResponse(wallRes) && wallRes.ok) {
         const wallData = await wallRes.json();
-        setWallComments(wallData.comments ?? []);
+        setWallComments(wallData.comments ?? STATIC_SEED_WALL_COMMENTS);
+      } else {
+        setWallComments(loadStaticWallComments());
       }
     } catch {
-      setRatedIdeas(STATIC_SEED_IDEAS);
+      setPublications(loadStaticPublications());
+      setRatedIdeas(loadStaticRatedIdeas());
+      setWallComments(loadStaticWallComments());
     } finally {
       setLoadingFeed(false);
     }
@@ -166,11 +178,73 @@ export default function App() {
   function handleAuthenticated(loggedUser: UserProfile, sessionToken: string) {
     setUser(loggedUser);
     setToken(sessionToken);
+    try {
+      if (!sessionToken.startsWith('static-token-')) {
+        localStorage.setItem(EXPRESS_TOKEN_KEY, sessionToken);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function handleProfileUpdated(updated: UserProfile) {
+    setUser(updated);
+    // Reflect edited frame, colors, crop and roles on user's publications & wall comments immediately
+    setPublications((prev) => {
+      const next = prev.map((p) =>
+        p.authorId === updated.id
+          ? {
+              ...p,
+              authorName: updated.username,
+              authorOccupation: updated.occupation,
+              authorOccupations: updated.occupations,
+              authorAvatar: updated.avatarUrl,
+              authorAvatarAdjust: updated.avatarAdjust,
+              authorFrame: updated.avatarFrame,
+              authorFramePrimary: updated.frameColorPrimary,
+              authorFrameSecondary: updated.frameColorSecondary,
+              authorBannerUrl: updated.bannerUrl,
+              authorBannerKind: updated.bannerKind,
+              authorBannerColor: updated.bannerColor,
+              authorBannerAdjust: updated.bannerAdjust,
+              authorBio: updated.bio,
+              authorStatus: updated.customStatus,
+            }
+          : p
+      );
+      if (isStaticPagesHost() || token?.startsWith('static-token-')) {
+        saveStaticPublications(next);
+      }
+      return next;
+    });
+
+    setWallComments((prev) =>
+      prev.map((wc) =>
+        wc.authorId === updated.id
+          ? {
+              ...wc,
+              authorName: updated.username,
+              authorOccupation: updated.occupation,
+              authorAvatar: updated.avatarUrl,
+              authorAvatarAdjust: updated.avatarAdjust,
+              authorFrame: updated.avatarFrame,
+              authorFramePrimary: updated.frameColorPrimary,
+              authorFrameSecondary: updated.frameColorSecondary,
+            }
+          : wc
+      )
+    );
   }
 
   function handleLogout() {
     setUser(null);
     setToken(null);
+    staticClearSession();
+    try {
+      localStorage.removeItem(EXPRESS_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
   }
 
   function handleToggleMusic() {
@@ -220,16 +294,15 @@ export default function App() {
     document.getElementById('explorar')?.scrollIntoView({ behavior: 'smooth' });
   }
 
-  async function handleRateRouletteIdea(idea: IdeaPackage, score: number) {
-    if (isStaticPagesHost()) {
-      setRatedIdeas((prev) => {
-        const idx = prev.findIndex((i) => i.id === idea.id || i.ideaName === idea.randomName);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = { ...copy[idx], ratings: { ...copy[idx].ratings, [voterKey]: score } };
-          return copy;
-        }
-        return [
+  function applyLocalIdeaRating(idea: IdeaPackage, score: number) {
+    setRatedIdeas((prev) => {
+      const idx = prev.findIndex((i) => i.id === idea.id || i.ideaName === idea.randomName);
+      let next: RatedIdeaRecord[];
+      if (idx >= 0) {
+        next = [...prev];
+        next[idx] = { ...next[idx], ratings: { ...next[idx].ratings, [voterKey]: score } };
+      } else {
+        next = [
           {
             id: idea.id,
             ideaName: idea.randomName,
@@ -242,7 +315,15 @@ export default function App() {
           },
           ...prev,
         ];
-      });
+      }
+      saveStaticRatedIdeas(next);
+      return next;
+    });
+  }
+
+  async function handleRateRouletteIdea(idea: IdeaPackage, score: number) {
+    if (isStaticPagesHost() || token?.startsWith('static-token-')) {
+      applyLocalIdeaRating(idea, score);
       return;
     }
 
@@ -264,6 +345,10 @@ export default function App() {
           guestId: guestVoterId,
         }),
       });
+      if (isNonJsonApiResponse(res)) {
+        applyLocalIdeaRating(idea, score);
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setRatedIdeas((prev) => {
@@ -277,17 +362,19 @@ export default function App() {
         });
       }
     } catch {
-      // ignore
+      applyLocalIdeaRating(idea, score);
     }
   }
 
   async function handleRateIdeaRecord(idea: RatedIdeaRecord, score: number) {
-    if (isStaticPagesHost()) {
-      setRatedIdeas((prev) =>
-        prev.map((i) =>
+    if (isStaticPagesHost() || token?.startsWith('static-token-')) {
+      setRatedIdeas((prev) => {
+        const next = prev.map((i) =>
           i.id === idea.id ? { ...i, ratings: { ...i.ratings, [voterKey]: score } } : i
-        )
-      );
+        );
+        saveStaticRatedIdeas(next);
+        return next;
+      });
       return;
     }
 
@@ -308,6 +395,16 @@ export default function App() {
           guestId: guestVoterId,
         }),
       });
+      if (isNonJsonApiResponse(res)) {
+        setRatedIdeas((prev) => {
+          const next = prev.map((i) =>
+            i.id === idea.id ? { ...i, ratings: { ...i.ratings, [voterKey]: score } } : i
+          );
+          saveStaticRatedIdeas(next);
+          return next;
+        });
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setRatedIdeas((prev) => prev.map((i) => (i.id === data.idea.id ? data.idea : i)));
@@ -317,9 +414,28 @@ export default function App() {
     }
   }
 
+  function toggleLocalLike(pubId: string, userId: string) {
+    setPublications((prev) => {
+      const next = prev.map((p) => {
+        if (p.id !== pubId) return p;
+        const exists = p.likes.includes(userId);
+        return {
+          ...p,
+          likes: exists ? p.likes.filter((id) => id !== userId) : [...p.likes, userId],
+        };
+      });
+      saveStaticPublications(next);
+      return next;
+    });
+  }
+
   async function handleToggleLike(pubId: string) {
     if (!user || !token) {
       setAuthModalOpen(true);
+      return;
+    }
+    if (isStaticPagesHost() || token.startsWith('static-token-')) {
+      toggleLocalLike(pubId, user.id);
       return;
     }
     try {
@@ -327,23 +443,29 @@ export default function App() {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (isNonJsonApiResponse(res)) {
+        toggleLocalLike(pubId, user.id);
+        return;
+      }
       if (!res.ok) return;
       const data = await res.json();
       setPublications((prev) =>
         prev.map((p) => (p.id === pubId ? { ...p, likes: data.likes } : p))
       );
     } catch {
-      // ignore
+      toggleLocalLike(pubId, user.id);
     }
   }
 
   async function handleRatePublication(pubId: string, score: number) {
-    if (isStaticPagesHost()) {
-      setPublications((prev) =>
-        prev.map((p) =>
+    if (isStaticPagesHost() || token?.startsWith('static-token-')) {
+      setPublications((prev) => {
+        const next = prev.map((p) =>
           p.id === pubId ? { ...p, ratings: { ...p.ratings, [voterKey]: score } } : p
-        )
-      );
+        );
+        saveStaticPublications(next);
+        return next;
+      });
       return;
     }
     try {
@@ -354,6 +476,16 @@ export default function App() {
         headers,
         body: JSON.stringify({ score, guestId: guestVoterId }),
       });
+      if (isNonJsonApiResponse(res)) {
+        setPublications((prev) => {
+          const next = prev.map((p) =>
+            p.id === pubId ? { ...p, ratings: { ...p.ratings, [voterKey]: score } } : p
+          );
+          saveStaticPublications(next);
+          return next;
+        });
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setPublications((prev) =>
@@ -563,7 +695,7 @@ export default function App() {
         user={user}
         token={token}
         onAuthenticated={handleAuthenticated}
-        onProfileUpdated={(updated) => setUser(updated)}
+        onProfileUpdated={handleProfileUpdated}
         onLogout={handleLogout}
       />
 

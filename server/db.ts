@@ -11,7 +11,18 @@ import type {
   UserProfile,
   WallComment,
 } from '../src/types.ts';
-import { MAYPOP_AVATAR_PATH, MAYPOP_BANNER_PATH } from '../src/utils/profileFrames.ts';
+import {
+  clampMediaAdjust,
+  DEFAULT_MEDIA_ADJUST,
+  normalizeFrameId,
+  parseMultiOccupations,
+  resolveFrameColors,
+  ZARAVIA_ALT_AVATAR_1,
+  ZARAVIA_ALT_AVATAR_2,
+  ZARAVIA_DEFAULT_AVATAR,
+  ZARAVIA_DEFAULT_BANNER,
+  ZARAVIA_RESIDENT_STUDIO,
+} from '../src/utils/profileFrames.ts';
 
 export interface StoredUser extends UserProfile {
   passwordHash: string;
@@ -35,24 +46,34 @@ export interface DatabaseSchema {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
+function sanitizeLegacyUrl(url: string | undefined, fallback: string): string {
+  if (!url) return fallback;
+  if (url.toLowerCase().includes('maypop')) return fallback;
+  return url;
+}
+
 function createSeedData(): DatabaseSchema {
   return {
     users: [],
     publications: [
       {
         id: 'pub-seed-1',
-        authorId: 'maypop-resident',
-        authorName: 'Maypop',
-        authorOccupation: 'Creadora residente en Zaravia',
+        authorId: ZARAVIA_RESIDENT_STUDIO.id,
+        authorName: ZARAVIA_RESIDENT_STUDIO.username,
+        authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+        authorOccupations: ZARAVIA_RESIDENT_STUDIO.occupations,
         authorAgeGroup: 'adult',
-        authorAvatar: MAYPOP_AVATAR_PATH,
-        authorFrame: 'coral',
-        authorBannerUrl: MAYPOP_BANNER_PATH,
+        authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+        authorAvatarAdjust: DEFAULT_MEDIA_ADJUST,
+        authorFrame: 'mariposa_prisma',
+        authorFramePrimary: '#E84E3C',
+        authorFrameSecondary: '#2541B2',
+        authorBannerUrl: ZARAVIA_DEFAULT_BANNER,
         authorBannerKind: 'image',
         authorBannerColor: '#2541B2',
-        authorBio:
-          'Exploro cruces imposibles entre deportes, cómic, música y diseño de mecánicas para que cada idea tenga alma propia.',
-        authorStatus: 'Mezclando mundos en el taller',
+        authorBannerAdjust: DEFAULT_MEDIA_ADJUST,
+        authorBio: ZARAVIA_RESIDENT_STUDIO.bio,
+        authorStatus: ZARAVIA_RESIDENT_STUDIO.customStatus,
         title: 'Solvanya — Cómic de esgrima orbital y parlamento costero',
         category: 'Historieta / Cómic',
         relatedThemes: ['Deportes', 'Ficción', 'Política'],
@@ -60,7 +81,7 @@ function createSeedData(): DatabaseSchema {
           'Guion ilustrado nacido en la ruleta de Zaravia donde una final olímpica de esgrima decide qué ciudad flotante conserva su derecho al voto.',
         ideaSummary:
           'Nombre: Solvanya · Elementos: Florete eléctrico, satélite de cristal, boleta electoral, acordeón de viaje · Mecánica: Cada asalto cambia las leyes gravitatorias del escenario.',
-        mediaUrl: '/src/assets/images/zaravia_seed_solvanya_1796236368136.jpg',
+        mediaUrl: ZARAVIA_ALT_AVATAR_1,
         mediaKind: 'image',
         mediaName: 'zaravia_seed_solvanya.jpg',
         mediaSize: 420000,
@@ -70,17 +91,22 @@ function createSeedData(): DatabaseSchema {
       },
       {
         id: 'pub-seed-2',
-        authorId: 'maypop-resident',
-        authorName: 'Maypop',
-        authorOccupation: 'Creadora residente en Zaravia',
+        authorId: 'seed-creator-2',
+        authorName: 'Mateo Salcedo',
+        authorOccupation: 'Desarrollador de videojuegos, Músico',
+        authorOccupations: ['Desarrollador de videojuegos', 'Músico'],
         authorAgeGroup: 'adult',
-        authorAvatar: MAYPOP_AVATAR_PATH,
-        authorFrame: 'gold',
-        authorBannerUrl: MAYPOP_BANNER_PATH,
+        authorAvatar: ZARAVIA_ALT_AVATAR_2,
+        authorAvatarAdjust: DEFAULT_MEDIA_ADJUST,
+        authorFrame: 'doble_corona',
+        authorFramePrimary: '#2541B2',
+        authorFrameSecondary: '#E89B26',
+        authorBannerUrl: ZARAVIA_DEFAULT_BANNER,
         authorBannerKind: 'image',
-        authorBannerColor: '#2541B2',
+        authorBannerColor: '#121629',
+        authorBannerAdjust: DEFAULT_MEDIA_ADJUST,
         authorBio:
-          'Exploro cruces imposibles entre deportes, cómic, música y diseño de mecánicas para que cada idea tenga alma propia.',
+          'Combino mecánicas rítmicas con tácticas de fútbol y narrativa gráfica en prototipos independientes.',
         authorStatus: 'Diseñando niveles musicales',
         title: 'Kirella — Prototipo táctico de fútbol, ópera y botánica',
         category: 'Videojuego',
@@ -89,7 +115,7 @@ function createSeedData(): DatabaseSchema {
           'Concepto jugable donde los pases de un partido callejero activan compases musicales que hacen florecer obstáculos en el campo.',
         ideaSummary:
           'Nombre: Kirella · Elementos: Balón cosido a mano, partitura de soprano, helecho luminoso, cronómetro roto · Mecánica: El ritmo del público acelera o frena el tiempo del rival.',
-        mediaUrl: '/src/assets/images/zaravia_seed_kirella_1796236369721.jpg',
+        mediaUrl: ZARAVIA_ALT_AVATAR_2,
         mediaKind: 'image',
         mediaName: 'zaravia_seed_kirella.jpg',
         mediaSize: 440000,
@@ -136,36 +162,42 @@ function createSeedData(): DatabaseSchema {
       {
         id: 'cmt-seed-1',
         publicationId: 'pub-seed-1',
-        authorId: 'maypop-resident',
-        authorName: 'Maypop',
-        authorOccupation: 'Creadora residente en Zaravia',
-        authorAvatar: MAYPOP_AVATAR_PATH,
-        authorFrame: 'coral',
-        text: 'Publico aquí la primera lámina de Solvanya. ¡Díganme qué puntaje del 1 al 10 le dan al cruce entre esgrima y parlamento!',
+        authorId: ZARAVIA_RESIDENT_STUDIO.id,
+        authorName: ZARAVIA_RESIDENT_STUDIO.username,
+        authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+        authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+        authorFrame: 'mariposa_prisma',
+        authorFramePrimary: '#E84E3C',
+        authorFrameSecondary: '#2541B2',
+        text: 'Publicamos aquí la primera lámina de Solvanya. ¡Cuéntanos qué puntaje del 1 al 10 le das al cruce entre esgrima y parlamento!',
         createdAt: '2026-11-29T09:15:00.000Z',
       },
     ],
     wallComments: [
       {
         id: 'wall-seed-1',
-        authorId: 'maypop-resident',
-        authorName: 'Maypop',
-        authorOccupation: 'Creadora residente en Zaravia',
-        authorAvatar: MAYPOP_AVATAR_PATH,
-        authorFrame: 'coral',
+        authorId: ZARAVIA_RESIDENT_STUDIO.id,
+        authorName: ZARAVIA_RESIDENT_STUDIO.username,
+        authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+        authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+        authorFrame: 'mariposa_prisma',
+        authorFramePrimary: '#E84E3C',
+        authorFrameSecondary: '#2541B2',
         topicTag: 'Mezclas Locas',
-        text: 'Ayer la ruleta me mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió mi mejor diseño de personajes del mes.',
+        text: 'Ayer la ruleta nos mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió nuestro mejor diseño de personajes del mes.',
         createdAt: '2026-12-01T14:30:00.000Z',
       },
       {
         id: 'wall-seed-2',
         authorId: 'seed-creator-2',
         authorName: 'Mateo Salcedo',
-        authorOccupation: 'Diseñador de juegos',
-        authorAvatar: MAYPOP_AVATAR_PATH,
-        authorFrame: 'cobalt',
+        authorOccupation: 'Desarrollador de videojuegos, Músico',
+        authorAvatar: ZARAVIA_ALT_AVATAR_2,
+        authorFrame: 'doble_corona',
+        authorFramePrimary: '#2541B2',
+        authorFrameSecondary: '#E89B26',
         topicTag: 'Grillo × Clarity',
-        text: 'El laboratorio de mejora multiagente me ayudó a detectar tres huecos en mi bucle de juego y me dio un prompt listo para continuar sin perder mi estilo.',
+        text: 'El laboratorio de mejora multiagente nos ayudó a comparar la idea original con la versión mejorada y elegir justo qué cambios conservar sin perder identidad.',
         createdAt: '2026-12-01T19:45:00.000Z',
       },
     ],
@@ -188,31 +220,62 @@ function ensureDb(): DatabaseSchema {
     const seed = createSeedData();
     return {
       users: Array.isArray(parsed.users)
-        ? parsed.users.map((u) => ({
-            ...u,
-            avatarUrl: u.avatarUrl || MAYPOP_AVATAR_PATH,
-            avatarFrame: (u.avatarFrame as AvatarFrameId) || 'coral',
-            bannerUrl: u.bannerUrl || MAYPOP_BANNER_PATH,
-            bannerKind: (u.bannerKind as BannerKind) || 'image',
-            bannerColor: u.bannerColor || '#2541B2',
-            customStatus: u.customStatus || '',
-          }))
+        ? parsed.users.map((u) => {
+            const normFrame = normalizeFrameId(u.avatarFrame);
+            const colors = resolveFrameColors(normFrame, u.frameColorPrimary, u.frameColorSecondary);
+            const occupations =
+              Array.isArray(u.occupations) && u.occupations.length > 0
+                ? u.occupations
+                : parseMultiOccupations(u.occupation);
+            return {
+              ...u,
+              occupations,
+              occupation: u.occupation || occupations.join(', '),
+              avatarUrl: sanitizeLegacyUrl(u.avatarUrl, ZARAVIA_DEFAULT_AVATAR),
+              avatarAdjust: clampMediaAdjust(u.avatarAdjust),
+              avatarFrame: normFrame,
+              frameColorPrimary: colors.primary,
+              frameColorSecondary: colors.secondary,
+              bannerUrl: sanitizeLegacyUrl(u.bannerUrl, ZARAVIA_DEFAULT_BANNER),
+              bannerKind: (u.bannerKind as BannerKind) || 'image',
+              bannerColor: u.bannerColor || '#2541B2',
+              bannerAdjust: clampMediaAdjust(u.bannerAdjust),
+              customStatus: u.customStatus || '',
+            };
+          })
         : [],
       publications: Array.isArray(parsed.publications)
         ? parsed.publications.map((p) => ({
             ...p,
-            authorAvatar: p.authorAvatar || MAYPOP_AVATAR_PATH,
-            authorFrame: p.authorFrame || 'coral',
-            authorBannerUrl: p.authorBannerUrl || MAYPOP_BANNER_PATH,
+            authorName: p.authorName === 'Maypop' ? ZARAVIA_RESIDENT_STUDIO.username : p.authorName,
+            authorAvatar: sanitizeLegacyUrl(p.authorAvatar, ZARAVIA_DEFAULT_AVATAR),
+            authorAvatarAdjust: clampMediaAdjust(p.authorAvatarAdjust),
+            authorFrame: normalizeFrameId(p.authorFrame),
+            authorBannerUrl: sanitizeLegacyUrl(p.authorBannerUrl, ZARAVIA_DEFAULT_BANNER),
             authorBannerKind: p.authorBannerKind || 'image',
             authorBannerColor: p.authorBannerColor || '#2541B2',
+            authorBannerAdjust: clampMediaAdjust(p.authorBannerAdjust),
             relatedThemes: Array.isArray(p.relatedThemes) ? p.relatedThemes : ['Cultura'],
             ratings: p.ratings && typeof p.ratings === 'object' ? p.ratings : {},
           }))
         : seed.publications,
       ratedIdeas: Array.isArray(parsed.ratedIdeas) ? parsed.ratedIdeas : seed.ratedIdeas,
-      comments: Array.isArray(parsed.comments) ? parsed.comments : [],
-      wallComments: Array.isArray(parsed.wallComments) ? parsed.wallComments : [],
+      comments: Array.isArray(parsed.comments)
+        ? parsed.comments.map((c) => ({
+            ...c,
+            authorName: c.authorName === 'Maypop' ? ZARAVIA_RESIDENT_STUDIO.username : c.authorName,
+            authorAvatar: sanitizeLegacyUrl(c.authorAvatar, ZARAVIA_DEFAULT_AVATAR),
+            authorFrame: normalizeFrameId(c.authorFrame),
+          }))
+        : [],
+      wallComments: Array.isArray(parsed.wallComments)
+        ? parsed.wallComments.map((w) => ({
+            ...w,
+            authorName: w.authorName === 'Maypop' ? ZARAVIA_RESIDENT_STUDIO.username : w.authorName,
+            authorAvatar: sanitizeLegacyUrl(w.authorAvatar, ZARAVIA_DEFAULT_AVATAR),
+            authorFrame: normalizeFrameId(w.authorFrame),
+          }))
+        : seed.wallComments,
       improvementAudits: Array.isArray(parsed.improvementAudits) ? parsed.improvementAudits : [],
     };
   } catch {
@@ -236,18 +299,29 @@ export function writeDb(data: DatabaseSchema): void {
 }
 
 export function toPublicUser(user: StoredUser): UserProfile {
+  const normFrame = normalizeFrameId(user.avatarFrame);
+  const colors = resolveFrameColors(normFrame, user.frameColorPrimary, user.frameColorSecondary);
+  const occupations =
+    Array.isArray(user.occupations) && user.occupations.length > 0
+      ? user.occupations
+      : parseMultiOccupations(user.occupation);
   return {
     id: user.id,
     username: user.username,
     email: user.email,
     ageGroup: user.ageGroup as AgeGroup,
-    occupation: user.occupation,
+    occupation: user.occupation || occupations.join(', '),
+    occupations,
     bio: user.bio,
-    avatarUrl: user.avatarUrl || MAYPOP_AVATAR_PATH,
-    avatarFrame: (user.avatarFrame as AvatarFrameId) || 'coral',
-    bannerUrl: user.bannerUrl || MAYPOP_BANNER_PATH,
+    avatarUrl: sanitizeLegacyUrl(user.avatarUrl, ZARAVIA_DEFAULT_AVATAR),
+    avatarAdjust: clampMediaAdjust(user.avatarAdjust),
+    avatarFrame: normFrame,
+    frameColorPrimary: colors.primary,
+    frameColorSecondary: colors.secondary,
+    bannerUrl: sanitizeLegacyUrl(user.bannerUrl, ZARAVIA_DEFAULT_BANNER),
     bannerKind: (user.bannerKind as BannerKind) || 'image',
     bannerColor: user.bannerColor || '#2541B2',
+    bannerAdjust: clampMediaAdjust(user.bannerAdjust),
     customStatus: user.customStatus || '',
     createdAt: user.createdAt,
   };
@@ -265,4 +339,3 @@ export function toPublicAudit(audit: StoredImprovementAudit): ImprovementAudit {
     hasUploadedFile: Boolean(sourceDiskName),
   };
 }
-

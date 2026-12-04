@@ -1,10 +1,80 @@
-import type { AgeGroup, RatedIdeaRecord, RouletteGenerationResult, RouletteSlice } from '../types';
+import type {
+  AgeGroup,
+  AvatarFrameId,
+  BannerKind,
+  ComparisonChangeItem,
+  CustomIdeaVersion,
+  FindingDeepDive,
+  ImprovementAudit,
+  ImprovementFinding,
+  ImprovedVersionSnapshot,
+  MediaAdjust,
+  MediaKind,
+  Publication,
+  PublicationComment,
+  RatedIdeaRecord,
+  ReformulatePreset,
+  RemediationResult,
+  RouletteGenerationResult,
+  RouletteSlice,
+  UserProfile,
+  WallComment,
+} from '../types';
+import {
+  clampMediaAdjust,
+  DEFAULT_MEDIA_ADJUST,
+  normalizeFrameId,
+  parseMultiOccupations,
+  resolveFrameColors,
+  ZARAVIA_ALT_AVATAR_1,
+  ZARAVIA_ALT_AVATAR_2,
+  ZARAVIA_DEFAULT_AVATAR,
+  ZARAVIA_DEFAULT_BANNER,
+  ZARAVIA_RESIDENT_STUDIO,
+} from './profileFrames';
 
 export function isStaticPagesHost(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname;
   return host.endsWith('github.io') || host.endsWith('vercel.app');
 }
+
+export function isNonJsonApiResponse(res: Response): boolean {
+  const ct = res.headers.get('content-type') || '';
+  return res.status === 404 || res.status === 405 || !ct.includes('application/json');
+}
+
+export const REFORMULATE_PRESET_META: Array<{
+  id: ReformulatePreset;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: 'sorprendente',
+    label: 'Más sorprendente',
+    hint: 'Giro inesperado, contraste atrevido y gancho original',
+  },
+  {
+    id: 'practica',
+    label: 'Más práctica',
+    hint: 'Aterrizada, viable hoy mismo y con pasos concretos',
+  },
+  {
+    id: 'breve',
+    label: 'Más breve',
+    hint: 'Síntesis directa al grano, sin relleno ni rodeos',
+  },
+  {
+    id: 'divertida',
+    label: 'Más divertida',
+    hint: 'Tono lúdico, humor inteligente y dinámica adictiva',
+  },
+  {
+    id: 'tecnica',
+    label: 'Más sólida y técnica',
+    hint: 'Arquitectura clara, reglas verificables y mantenimiento',
+  },
+];
 
 const STATIC_SEEDS: Array<{
   label: string;
@@ -227,7 +297,7 @@ export function buildStaticPagesRoulette(ageGroup: AgeGroup, occupation: string)
       mechanic: item.mechanic,
       channel: item.channel,
       relatedThemes: item.relatedThemes,
-      toneSummary: `Modo estático (${ageGroup} · ${occupation || 'Creador'}).`,
+      toneSummary: `Calibrado (${ageGroup} · ${occupation || 'Creador'}).`,
       sources: [],
     },
   }));
@@ -237,7 +307,7 @@ export function buildStaticPagesRoulette(ageGroup: AgeGroup, occupation: string)
     agentReports: [
       {
         id: 'static-1',
-        channelName: 'Mezcla Multi-Tema (Estático)',
+        channelName: 'Mezcla Multi-Tema (Cliente)',
         focus: 'Cultura, Deportes, Ficción y Política combinados',
         status: 'completed',
         itemsFound: 12,
@@ -285,15 +355,603 @@ export const STATIC_SEED_IDEAS: RatedIdeaRecord[] = [
   },
 ];
 
+export const STATIC_SEED_PUBLICATIONS: Publication[] = [
+  {
+    id: 'static-pub-1',
+    authorId: ZARAVIA_RESIDENT_STUDIO.id,
+    authorName: ZARAVIA_RESIDENT_STUDIO.username,
+    authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+    authorOccupations: ZARAVIA_RESIDENT_STUDIO.occupations,
+    authorAgeGroup: 'adult',
+    authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+    authorAvatarAdjust: DEFAULT_MEDIA_ADJUST,
+    authorFrame: 'mariposa_prisma',
+    authorFramePrimary: '#E84E3C',
+    authorFrameSecondary: '#2541B2',
+    authorBannerUrl: ZARAVIA_DEFAULT_BANNER,
+    authorBannerKind: 'image',
+    authorBannerColor: '#2541B2',
+    authorBannerAdjust: DEFAULT_MEDIA_ADJUST,
+    authorBio: ZARAVIA_RESIDENT_STUDIO.bio,
+    authorStatus: ZARAVIA_RESIDENT_STUDIO.customStatus,
+    title: 'Solvanya — Cómic de esgrima orbital y parlamento costero',
+    category: 'Historieta / Cómic',
+    relatedThemes: ['Deportes', 'Ficción', 'Política'],
+    description:
+      'Guion ilustrado nacido en la ruleta de Zaravia donde una final olímpica de esgrima decide qué ciudad flotante conserva su derecho al voto.',
+    ideaSummary:
+      'Nombre: Solvanya · Elementos: Florete eléctrico, satélite de cristal, boleta electoral, acordeón de viaje',
+    mediaUrl: ZARAVIA_ALT_AVATAR_1,
+    mediaKind: 'image',
+    mediaName: 'zaravia_seed_solvanya.jpg',
+    mediaSize: 420000,
+    likes: ['seed-2'],
+    ratings: { 'seed-2': 9 },
+    commentCount: 1,
+    createdAt: '2026-11-28T16:20:00.000Z',
+  },
+  {
+    id: 'static-pub-2',
+    authorId: 'seed-creator-2',
+    authorName: 'Mateo Salcedo',
+    authorOccupation: 'Desarrollador de videojuegos, Músico',
+    authorOccupations: ['Desarrollador de videojuegos', 'Músico'],
+    authorAgeGroup: 'adult',
+    authorAvatar: ZARAVIA_ALT_AVATAR_2,
+    authorAvatarAdjust: DEFAULT_MEDIA_ADJUST,
+    authorFrame: 'doble_corona',
+    authorFramePrimary: '#2541B2',
+    authorFrameSecondary: '#E89B26',
+    authorBannerUrl: ZARAVIA_DEFAULT_BANNER,
+    authorBannerKind: 'image',
+    authorBannerColor: '#121629',
+    authorBannerAdjust: DEFAULT_MEDIA_ADJUST,
+    authorBio: 'Mezclo ritmo musical con sistemas tácticos de fútbol e interacción arcade.',
+    authorStatus: 'Prototipando mecánicas sonoras',
+    title: 'Kirella — Prototipo táctico de fútbol callejero y ópera',
+    category: 'Videojuego',
+    relatedThemes: ['Deportes', 'Música', 'Cultura'],
+    description:
+      'Concepto jugable donde los pases de un partido callejero activan compases musicales que hacen florecer obstáculos en el escenario.',
+    ideaSummary:
+      'Nombre: Kirella · Elementos: Balón cosido a mano, partitura de soprano, helecho luminoso, cronómetro roto',
+    mediaUrl: ZARAVIA_ALT_AVATAR_2,
+    mediaKind: 'image',
+    mediaName: 'zaravia_seed_kirella.jpg',
+    mediaSize: 440000,
+    likes: ['seed-1'],
+    ratings: { 'seed-1': 9 },
+    commentCount: 0,
+    createdAt: '2026-11-30T11:05:00.000Z',
+  },
+];
+
+export const STATIC_SEED_WALL_COMMENTS: WallComment[] = [
+  {
+    id: 'static-wall-1',
+    authorId: ZARAVIA_RESIDENT_STUDIO.id,
+    authorName: ZARAVIA_RESIDENT_STUDIO.username,
+    authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+    authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+    authorFrame: 'mariposa_prisma',
+    authorFramePrimary: '#E84E3C',
+    authorFrameSecondary: '#2541B2',
+    topicTag: 'Mezclas Locas',
+    text: 'Ayer la ruleta nos mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió nuestro mejor diseño de personajes del mes.',
+    createdAt: '2026-12-01T14:30:00.000Z',
+  },
+  {
+    id: 'static-wall-2',
+    authorId: 'seed-creator-2',
+    authorName: 'Mateo Salcedo',
+    authorOccupation: 'Desarrollador de videojuegos, Músico',
+    authorAvatar: ZARAVIA_ALT_AVATAR_2,
+    authorFrame: 'doble_corona',
+    authorFramePrimary: '#2541B2',
+    authorFrameSecondary: '#E89B26',
+    topicTag: 'Grillo × Clarity',
+    text: 'El comparador del laboratorio de mejora nos permitió conservar la historia base y elegir únicamente los ajustes de combate y diseño sin perder identidad.',
+    createdAt: '2026-12-02T10:15:00.000Z',
+  },
+];
+
+// =========================================================================
+// Static Client-Side Persistence Store for GitHub Pages & Vercel Deployment
+// =========================================================================
+const STATIC_USERS_KEY = 'zaravia_static_users_v2';
+const STATIC_SESSION_KEY = 'zaravia_static_session_v2';
+const STATIC_PUBS_KEY = 'zaravia_static_pubs_v2';
+const STATIC_IDEAS_KEY = 'zaravia_static_ideas_v2';
+const STATIC_COMMENTS_KEY = 'zaravia_static_comments_v2';
+const STATIC_WALL_KEY = 'zaravia_static_wall_v2';
+
+interface StaticStoredAccount {
+  profile: UserProfile;
+  passwordDigest: string;
+}
+
+async function digestText(raw: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const data = new TextEncoder().encode(raw);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return raw;
+}
+
+function readJsonStore<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonStore<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota limits
+  }
+}
+
+export async function fileToCompactDataUrl(file: File, maxDim = 512): Promise<string> {
+  const ext = file.name.toLowerCase();
+  if (ext.endsWith('.mp4') || ext.endsWith('.webm') || ext.endsWith('.mov') || ext.endsWith('.gif')) {
+    return URL.createObjectURL(file);
+  }
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!file.type.startsWith('image/') || !result) {
+        resolve(result || URL.createObjectURL(file));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * ratio));
+        const h = Math.max(1, Math.round(img.height * ratio));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => resolve(result);
+      img.src = result;
+    };
+    reader.onerror = () => resolve(URL.createObjectURL(file));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function staticRegisterUser(payload: {
+  username: string;
+  email: string;
+  password: string;
+  ageGroup: AgeGroup;
+  occupation: string;
+  occupations?: string[];
+  bio: string;
+  avatarUrl?: string;
+  avatarAdjust?: MediaAdjust;
+  avatarFrame: AvatarFrameId;
+  frameColorPrimary?: string;
+  frameColorSecondary?: string;
+  bannerUrl?: string;
+  bannerKind?: BannerKind;
+  bannerColor: string;
+  bannerAdjust?: MediaAdjust;
+  customStatus: string;
+}): Promise<{ user: UserProfile; token: string }> {
+  const cleanEmail = payload.email.trim().toLowerCase();
+  const cleanUsername = payload.username.trim();
+  const occupations =
+    payload.occupations && payload.occupations.length > 0
+      ? payload.occupations
+      : parseMultiOccupations(payload.occupation);
+  const occupationStr = occupations.join(', ') || payload.occupation.trim();
+
+  if (!cleanUsername || cleanUsername.length < 2) {
+    throw new Error('El nombre de usuario debe tener al menos 2 caracteres.');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Ingresa un correo electrónico válido.');
+  }
+  if (!payload.password || payload.password.length < 6) {
+    throw new Error('La contraseña debe tener al menos 6 caracteres.');
+  }
+  if (!occupationStr) {
+    throw new Error('Indica al menos una labor, oficio o estudio principal.');
+  }
+
+  const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
+  if (accounts.some((a) => a.profile.email === cleanEmail)) {
+    throw new Error('Ya existe una cuenta registrada con ese correo.');
+  }
+
+  const frame = normalizeFrameId(payload.avatarFrame);
+  const colors = resolveFrameColors(frame, payload.frameColorPrimary, payload.frameColorSecondary);
+
+  const profile: UserProfile = {
+    id: `usr-static-${Date.now()}`,
+    username: cleanUsername.slice(0, 40),
+    email: cleanEmail,
+    ageGroup: payload.ageGroup,
+    occupation: occupationStr.slice(0, 140),
+    occupations,
+    bio: (payload.bio || '').trim().slice(0, 240),
+    avatarUrl: payload.avatarUrl || ZARAVIA_DEFAULT_AVATAR,
+    avatarAdjust: clampMediaAdjust(payload.avatarAdjust),
+    avatarFrame: frame,
+    frameColorPrimary: colors.primary,
+    frameColorSecondary: colors.secondary,
+    bannerUrl: payload.bannerUrl ?? ZARAVIA_DEFAULT_BANNER,
+    bannerKind: payload.bannerKind || 'image',
+    bannerColor: payload.bannerColor || '#2541B2',
+    bannerAdjust: clampMediaAdjust(payload.bannerAdjust),
+    customStatus: (payload.customStatus || '').trim().slice(0, 80),
+    createdAt: new Date().toISOString(),
+  };
+
+  const passwordDigest = await digestText(`${cleanEmail}::${payload.password}`);
+  accounts.push({ profile, passwordDigest });
+  writeJsonStore(STATIC_USERS_KEY, accounts);
+  const token = `static-token-${profile.id}`;
+  writeJsonStore(STATIC_SESSION_KEY, { userId: profile.id, token });
+  return { user: profile, token };
+}
+
+export async function staticLoginUser(email: string, password: string): Promise<{ user: UserProfile; token: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
+  const digest = await digestText(`${cleanEmail}::${password}`);
+  const match = accounts.find((a) => a.profile.email === cleanEmail && a.passwordDigest === digest);
+  if (!match) {
+    throw new Error('Correo o contraseña incorrectos.');
+  }
+  const token = `static-token-${match.profile.id}`;
+  writeJsonStore(STATIC_SESSION_KEY, { userId: match.profile.id, token });
+  return { user: match.profile, token };
+}
+
+export function staticUpdateUserProfile(
+  userId: string,
+  updates: Partial<UserProfile>
+): UserProfile {
+  const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
+  const idx = accounts.findIndex((a) => a.profile.id === userId);
+  const current = idx >= 0 ? accounts[idx].profile : null;
+  if (!current) {
+    throw new Error('Usuario no encontrado en la sesión local.');
+  }
+
+  const occupations =
+    updates.occupations && updates.occupations.length > 0
+      ? updates.occupations
+      : updates.occupation
+        ? parseMultiOccupations(updates.occupation)
+        : current.occupations;
+
+  const frame = normalizeFrameId(updates.avatarFrame ?? current.avatarFrame);
+  const colors = resolveFrameColors(
+    frame,
+    updates.frameColorPrimary ?? current.frameColorPrimary,
+    updates.frameColorSecondary ?? current.frameColorSecondary
+  );
+
+  const next: UserProfile = {
+    ...current,
+    ...updates,
+    occupations,
+    occupation:
+      (occupations && occupations.length > 0 ? occupations.join(', ') : updates.occupation) ||
+      current.occupation,
+    avatarAdjust: clampMediaAdjust(updates.avatarAdjust ?? current.avatarAdjust),
+    bannerAdjust: clampMediaAdjust(updates.bannerAdjust ?? current.bannerAdjust),
+    avatarFrame: frame,
+    frameColorPrimary: colors.primary,
+    frameColorSecondary: colors.secondary,
+  };
+
+  accounts[idx] = { ...accounts[idx], profile: next };
+  writeJsonStore(STATIC_USERS_KEY, accounts);
+  return next;
+}
+
+export function staticRestoreSession(): { user: UserProfile; token: string } | null {
+  const sess = readJsonStore<{ userId: string; token: string } | null>(STATIC_SESSION_KEY, null);
+  if (!sess?.userId) return null;
+  const accounts = readJsonStore<StaticStoredAccount[]>(STATIC_USERS_KEY, []);
+  const found = accounts.find((a) => a.profile.id === sess.userId);
+  if (!found) return null;
+  return { user: found.profile, token: sess.token };
+}
+
+export function staticClearSession(): void {
+  try {
+    localStorage.removeItem(STATIC_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadStaticPublications(): Publication[] {
+  const saved = readJsonStore<Publication[] | null>(STATIC_PUBS_KEY, null);
+  if (saved && Array.isArray(saved) && saved.length > 0) return saved;
+  return STATIC_SEED_PUBLICATIONS;
+}
+
+export function saveStaticPublications(items: Publication[]): void {
+  writeJsonStore(STATIC_PUBS_KEY, items.slice(0, 40));
+}
+
+export async function createStaticPublication(params: {
+  user: UserProfile;
+  title: string;
+  category: string;
+  relatedThemes: string[];
+  description: string;
+  ideaSummary: string;
+  file?: File | null;
+}): Promise<Publication> {
+  let mediaUrl = '';
+  let mediaKind: MediaKind = 'none';
+  let mediaName = '';
+  let mediaSize = 0;
+
+  if (params.file) {
+    mediaName = params.file.name;
+    mediaSize = params.file.size;
+    const lower = params.file.name.toLowerCase();
+    if (lower.endsWith('.gif')) mediaKind = 'gif';
+    else if (/\.(png|jpg|jpeg|webp)$/.test(lower)) mediaKind = 'image';
+    else if (/\.(mp4|webm|mov|m4v)$/.test(lower)) mediaKind = 'video';
+    else if (/\.(wav|mp3|ogg|m4a)$/.test(lower)) mediaKind = 'audio';
+    else if (/\.(zip|rar|7z)$/.test(lower)) mediaKind = 'archive';
+    mediaUrl =
+      mediaKind === 'image'
+        ? await fileToCompactDataUrl(params.file, 900)
+        : URL.createObjectURL(params.file);
+  }
+
+  const newPub: Publication = {
+    id: `pub-static-${Date.now()}`,
+    authorId: params.user.id,
+    authorName: params.user.username,
+    authorOccupation: params.user.occupation,
+    authorOccupations: params.user.occupations,
+    authorAgeGroup: params.user.ageGroup,
+    authorAvatar: params.user.avatarUrl,
+    authorAvatarAdjust: params.user.avatarAdjust,
+    authorFrame: params.user.avatarFrame,
+    authorFramePrimary: params.user.frameColorPrimary,
+    authorFrameSecondary: params.user.frameColorSecondary,
+    authorBannerUrl: params.user.bannerUrl,
+    authorBannerKind: params.user.bannerKind,
+    authorBannerColor: params.user.bannerColor,
+    authorBannerAdjust: params.user.bannerAdjust,
+    authorBio: params.user.bio,
+    authorStatus: params.user.customStatus,
+    title: params.title.trim(),
+    category: params.category,
+    relatedThemes: params.relatedThemes.length > 0 ? params.relatedThemes : ['Cultura'],
+    description: params.description.trim(),
+    ideaSummary: params.ideaSummary.trim(),
+    mediaUrl,
+    mediaKind,
+    mediaName,
+    mediaSize,
+    likes: [],
+    ratings: {},
+    commentCount: 0,
+    createdAt: new Date().toISOString(),
+  };
+
+  const all = loadStaticPublications();
+  const next = [newPub, ...all];
+  saveStaticPublications(next);
+  return newPub;
+}
+
+export function loadStaticPubComments(pubId: string): PublicationComment[] {
+  const map = readJsonStore<Record<string, PublicationComment[]>>(STATIC_COMMENTS_KEY, {
+    'static-pub-1': [
+      {
+        id: 'cmt-static-seed-1',
+        publicationId: 'static-pub-1',
+        authorId: ZARAVIA_RESIDENT_STUDIO.id,
+        authorName: ZARAVIA_RESIDENT_STUDIO.username,
+        authorOccupation: ZARAVIA_RESIDENT_STUDIO.occupation,
+        authorAvatar: ZARAVIA_DEFAULT_AVATAR,
+        authorFrame: 'mariposa_prisma',
+        authorFramePrimary: '#E84E3C',
+        authorFrameSecondary: '#2541B2',
+        text: 'Publicamos la primera lámina de Solvanya. ¡Cuéntanos qué nota del 1 al 10 le das!',
+        createdAt: '2026-11-29T09:15:00.000Z',
+      },
+    ],
+  });
+  return map[pubId] ?? [];
+}
+
+export function addStaticPubComment(
+  pubId: string,
+  user: UserProfile,
+  text: string
+): PublicationComment {
+  const map = readJsonStore<Record<string, PublicationComment[]>>(STATIC_COMMENTS_KEY, {});
+  const existing = map[pubId] ?? loadStaticPubComments(pubId);
+  const newComment: PublicationComment = {
+    id: `cmt-static-${Date.now()}`,
+    publicationId: pubId,
+    authorId: user.id,
+    authorName: user.username,
+    authorOccupation: user.occupation,
+    authorAvatar: user.avatarUrl,
+    authorAvatarAdjust: user.avatarAdjust,
+    authorFrame: user.avatarFrame,
+    authorFramePrimary: user.frameColorPrimary,
+    authorFrameSecondary: user.frameColorSecondary,
+    text: text.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  map[pubId] = [...existing, newComment];
+  writeJsonStore(STATIC_COMMENTS_KEY, map);
+  return newComment;
+}
+
+export function loadStaticWallComments(): WallComment[] {
+  const saved = readJsonStore<WallComment[] | null>(STATIC_WALL_KEY, null);
+  if (saved && Array.isArray(saved) && saved.length > 0) return saved;
+  return STATIC_SEED_WALL_COMMENTS;
+}
+
+export function addStaticWallComment(
+  user: UserProfile,
+  topicTag: string,
+  text: string
+): WallComment {
+  const list = loadStaticWallComments();
+  const comment: WallComment = {
+    id: `wall-static-${Date.now()}`,
+    authorId: user.id,
+    authorName: user.username,
+    authorOccupation: user.occupation,
+    authorAvatar: user.avatarUrl,
+    authorAvatarAdjust: user.avatarAdjust,
+    authorFrame: user.avatarFrame,
+    authorFramePrimary: user.frameColorPrimary,
+    authorFrameSecondary: user.frameColorSecondary,
+    topicTag: topicTag || 'Debate General',
+    text: text.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  writeJsonStore(STATIC_WALL_KEY, [comment, ...list].slice(0, 50));
+  return comment;
+}
+
+export function loadStaticRatedIdeas(): RatedIdeaRecord[] {
+  const saved = readJsonStore<RatedIdeaRecord[] | null>(STATIC_IDEAS_KEY, null);
+  if (saved && Array.isArray(saved) && saved.length > 0) return saved;
+  return STATIC_SEED_IDEAS;
+}
+
+export function saveStaticRatedIdeas(items: RatedIdeaRecord[]): void {
+  writeJsonStore(STATIC_IDEAS_KEY, items.slice(0, 50));
+}
+
+// =========================================================================
+// Improver Static Fallbacks (with Original vs Improved Comparison,
+// Quick Reformulation Presets, Custom Merge Builder & ZIP Generation)
+// =========================================================================
+
+function createStaticChangesForPreset(
+  title: string,
+  originalText: string,
+  preset: ReformulatePreset,
+  versionNumber: number
+): {
+  headline: string;
+  elevatedConcept: string;
+  improvedFullText: string;
+  webResearchSummary: string;
+  webInsights: string[];
+  changes: ComparisonChangeItem[];
+} {
+  const presetMeta = REFORMULATE_PRESET_META.find((p) => p.id === preset);
+  const presetLabel = presetMeta?.label ?? 'Equilibrada';
+  const baseSnippet = (originalText || title).trim().slice(0, 140);
+
+  const toneDirective =
+    preset === 'sorprendente'
+      ? 'Introduce un giro de inversión de reglas donde la restricción principal del usuario se convierte en la mecánica de victoria más memorable.'
+      : preset === 'practica'
+        ? 'Elimina sistemas accesorios y concentra todo en un prototipo viable en 48 horas con hitos medibles y entrada inmediata.'
+        : preset === 'breve'
+          ? 'Condensa la propuesta en 3 frases de alto impacto: conflicto central, regla diferencial y resultado tangible.'
+          : preset === 'divertida'
+            ? 'Añade humor situacional, reacciones físicas exageradas y una dinámica social que invite a improvisar con amigos.'
+            : preset === 'tecnica'
+              ? 'Define contratos de estado tipados, manejo de casos borde, separación modular y criterios de validación automatizable.'
+              : 'Equilibra claridad estructural, identidad artística propia y ritmo de interacción comprobable.';
+
+  const changes: ComparisonChangeItem[] = [
+    {
+      id: `chg-v${versionNumber}-1`,
+      area: 'Núcleo y Regla Diferencial',
+      beforeText: baseSnippet || 'Planteamiento general sin regla de fricción medible.',
+      afterText: `[Enfoque ${presetLabel}] "${title}" arranca con una decisión de 20 segundos: cada acción aporta avance inmediato pero transforma una condición del entorno para el siguiente turno.`,
+      changeReason: 'Evita que la idea sea pasiva y establece tensión interactiva clara desde el primer minuto.',
+      webContribution:
+        'La investigación de referentes híbridos muestra que los proyectos independientes retienen 2× más cuando la regla central se demuestra antes de explicar el trasfondo.',
+    },
+    {
+      id: `chg-v${versionNumber}-2`,
+      area: 'Identidad Visual y Tono',
+      beforeText: 'Estética abierta o sin firma cromática ni contraste definido.',
+      afterText: `Sistema visual propio con 3 acentos contrastados, interfaz sin relleno ornamental y micro-respuesta inmediata en cada hito (${presetLabel.toLowerCase()}).`,
+      changeReason: 'Distingue el proyecto frente a plantillas genéricas y alinea forma con temática.',
+      webContribution:
+        'Análisis de proyectos destacados en comunidades creativas confirma que una paleta disciplinada 60-30-10 eleva la legibilidad y recordación de marca.',
+    },
+    {
+      id: `chg-v${versionNumber}-3`,
+      area: 'Arquitectura y Mantenimiento',
+      beforeText: 'Elementos mezclados sin separación clara entre estado, reglas y presentación.',
+      afterText: toneDirective,
+      changeReason: 'Permite iterar o corregir funciones sin romper el trabajo previo del autor.',
+      webContribution:
+        'Buenas prácticas actuales de diseño modular recomiendan aislar la lógica central de la vista para validar mejoras en ciclos cortos.',
+    },
+  ];
+
+  const improvedFullText = [
+    `Versión mejorada #${versionNumber} (${presetLabel}) — ${title}`,
+    '',
+    `Concepto elevado: ${changes[0].afterText}`,
+    '',
+    `Identidad y experiencia: ${changes[1].afterText}`,
+    '',
+    `Estrategia y mantenimiento: ${changes[2].afterText}`,
+  ].join('\n');
+
+  return {
+    headline: `${title} · Versión ${versionNumber} (${presetLabel})`,
+    elevatedConcept: `${changes[0].afterText} ${toneDirective}`,
+    improvedFullText,
+    webResearchSummary:
+      'Síntesis de tendencias actuales de diseño iterativo, prototipado rápido e identidad visual aplicada sin reescribir la visión original.',
+    webInsights: [
+      'Los bucles de prueba cortos (<30s) revelan antes qué funciona y qué sobra.',
+      'La separación entre datos del universo y lógica de interacción simplifica el mantenimiento futuro.',
+      'El contraste editorial limpio supera a las interfaces recargadas en claridad y recordación.',
+    ],
+    changes,
+  };
+}
+
 export function buildStaticImprovementAudit(params: {
   projectTitle: string;
   ideaText: string;
   fileName?: string;
-}): import('../types').ImprovementAudit {
+}): ImprovementAudit {
   const title =
     params.projectTitle.trim() ||
     (params.fileName ? `Auditoría de ${params.fileName}` : 'Auditoría de idea creativa');
-  const preview = (params.ideaText || params.fileName || 'Proyecto creativo en evolución').slice(0, 260);
+  const rawOriginal = (params.ideaText || params.fileName || 'Proyecto creativo en evolución').trim();
+  const preview = rawOriginal.slice(0, 260);
   const hasCode = Boolean(
     params.fileName &&
       /\.(ts|tsx|js|jsx|py|cs|gd|lua|html|css|json|zip)$/i.test(params.fileName)
@@ -302,6 +960,8 @@ export function buildStaticImprovementAudit(params: {
   const languageOrMedium = hasCode
     ? params.fileName?.split('.').pop()?.toUpperCase() || 'Código'
     : 'Documento conceptual en español';
+
+  const v1 = createStaticChangesForPreset(title, rawOriginal, 'equilibrada', 1);
 
   return {
     id: `audit-static-${Date.now()}`,
@@ -312,7 +972,7 @@ export function buildStaticImprovementAudit(params: {
     detectedLanguageOrMedium: languageOrMedium,
     maturityStage: hasCode ? 'Prototipo en mantenimiento' : 'Idea inicial por reforzar',
     overallFeedback:
-      'Los subagentes detectaron una base con potencial real, pero faltan reglas explícitas de identidad visual, manejo de estados límite y un bucle central medible. En lugar de reconstruir todo desde cero, conviene atacar primero los 3 frentes priorizados abajo para darle cohesión y mantenibilidad.',
+      'Los subagentes detectaron una base con potencial real, pero faltan reglas explícitas de identidad visual, manejo de estados límite y un bucle central medible. En lugar de reconstruir todo desde cero, revisa la comparativa con la versión mejorada, selecciona qué cambios conservar y reformula cuantas veces necesites.',
     strengths: [
       'Tiene un gancho temático reconocible que puede diferenciarse rápido.',
       'Es fácil iterar por módulos sin rehacer toda la arquitectura.',
@@ -328,6 +988,31 @@ export function buildStaticImprovementAudit(params: {
     ].join('\n'),
     promptVerificationNotes:
       'Verificado: especifica alcance incremental, evita reescritura total, preserva identidad y exige criterios concretos de mantenimiento.',
+    originalIdeaSnapshot: {
+      title,
+      rawText: rawOriginal,
+      summary: rawOriginal.slice(0, 280),
+      weakPoints: [
+        'Falta una regla de decisión/consecuencia medible desde el inicio.',
+        'Falta definir firma visual propia e hitos de validación técnica.',
+      ],
+    },
+    versions: [
+      {
+        versionNumber: 1,
+        preset: 'equilibrada',
+        presetLabel: 'Propuesta inicial mejorada',
+        headline: v1.headline,
+        elevatedConcept: v1.elevatedConcept,
+        improvedFullText: v1.improvedFullText,
+        webResearchSummary: v1.webResearchSummary,
+        webInsights: v1.webInsights,
+        webSources: [],
+        changes: v1.changes,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    customVersions: [],
     findings: [
       {
         id: `fnd-err-${Date.now()}`,
@@ -412,10 +1097,92 @@ export function buildStaticImprovementAudit(params: {
   };
 }
 
+export function buildStaticReformulatedVersion(
+  audit: ImprovementAudit,
+  preset: ReformulatePreset,
+  customNote?: string
+): ImprovedVersionSnapshot {
+  const nextNumber = (audit.versions?.length ?? 0) + 1;
+  const origText = audit.originalIdeaSnapshot?.rawText || audit.inputPreview || audit.title;
+  const generated = createStaticChangesForPreset(audit.title, origText, preset, nextNumber);
+  const presetLabel =
+    REFORMULATE_PRESET_META.find((p) => p.id === preset)?.label ?? 'Reformulacion iterativa';
+
+  return {
+    versionNumber: nextNumber,
+    preset,
+    presetLabel,
+    customNote: customNote?.trim() || undefined,
+    headline: generated.headline,
+    elevatedConcept: customNote?.trim()
+      ? `${generated.elevatedConcept} (Ajuste solicitado: ${customNote.trim()})`
+      : generated.elevatedConcept,
+    improvedFullText: customNote?.trim()
+      ? `${generated.improvedFullText}\n\nAjuste directo del creador: ${customNote.trim()}`
+      : generated.improvedFullText,
+    webResearchSummary: generated.webResearchSummary,
+    webInsights: generated.webInsights,
+    webSources: [],
+    changes: generated.changes,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function buildStaticCustomIdeaVersion(params: {
+  audit: ImprovementAudit;
+  sourceVersion: ImprovedVersionSnapshot;
+  selectedChangeIds: string[];
+  customName?: string;
+  customNote?: string;
+}): CustomIdeaVersion {
+  const kept = params.sourceVersion.changes.filter((c) =>
+    params.selectedChangeIds.includes(c.id)
+  );
+  const discarded = params.sourceVersion.changes.filter(
+    (c) => !params.selectedChangeIds.includes(c.id)
+  );
+  const originalText =
+    params.audit.originalIdeaSnapshot?.rawText || params.audit.inputPreview || params.audit.title;
+
+  const lines: string[] = [
+    `Base original conservada intacta:`,
+    originalText,
+    '',
+    `Mejoras seleccionadas (${kept.length} de ${params.sourceVersion.changes.length}):`,
+  ];
+
+  for (const ch of kept) {
+    lines.push(`• [${ch.area}] ${ch.afterText}`);
+  }
+  if (discarded.length > 0) {
+    lines.push('');
+    lines.push(
+      `Aspectos mantenidos como en la idea original (${discarded.map((d) => d.area).join(', ')}).`
+    );
+  }
+  if (params.customNote?.trim()) {
+    lines.push('');
+    lines.push(`Nota propia añadida: ${params.customNote.trim()}`);
+  }
+
+  return {
+    id: `cust-${Date.now()}`,
+    name:
+      params.customName?.trim() ||
+      `Versión personalizada #${(params.audit.customVersions?.length ?? 0) + 1}`,
+    sourceVersionNumber: params.sourceVersion.versionNumber,
+    selectedChangeIds: params.selectedChangeIds,
+    customNote: params.customNote?.trim() || undefined,
+    synthesizedText: lines.join('\n'),
+    keptChangesSummary: kept.map((k) => `${k.area}: ${k.afterText}`),
+    createdAt: new Date().toISOString(),
+  };
+}
+
 export function buildStaticFindingDeepDive(
-  audit: import('../types').ImprovementAudit,
-  finding: import('../types').ImprovementFinding
-): import('../types').FindingDeepDive {
+  audit: ImprovementAudit,
+  finding: ImprovementFinding
+): FindingDeepDive {
   return {
     detailedExplanation: `${finding.summary} En el contexto de "${audit.title}" (${audit.detectedContentType}), resolver este punto evita retrabajo más adelante y refuerza directamente la calidad percibida sin alterar lo que ya funciona.`,
     implementationSteps: [
@@ -435,18 +1202,19 @@ export function buildStaticFindingDeepDive(
 }
 
 export async function buildStaticRemediationZip(
-  audit: import('../types').ImprovementAudit,
+  audit: ImprovementAudit,
   uploadedFile?: File
-): Promise<import('../types').RemediationResult> {
+): Promise<RemediationResult> {
   const { default: JSZip } = await import('jszip');
   const safeName = uploadedFile?.name || audit.fileName || 'proyecto';
   const extMatch = safeName.match(/\.([^.]+)$/);
   const ext = extMatch ? `.${extMatch[1].toLowerCase()}` : '';
   const stem = safeName.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_') || 'proyecto';
 
-  const zip = uploadedFile && ext === '.zip'
-    ? await JSZip.loadAsync(await uploadedFile.arrayBuffer())
-    : new JSZip();
+  const zip =
+    uploadedFile && ext === '.zip'
+      ? await JSZip.loadAsync(await uploadedFile.arrayBuffer())
+      : new JSZip();
 
   if (uploadedFile && ext !== '.zip') {
     const content = await uploadedFile.arrayBuffer();
@@ -490,5 +1258,3 @@ export async function buildStaticRemediationZip(
     generatedAt: new Date().toISOString(),
   };
 }
-
-

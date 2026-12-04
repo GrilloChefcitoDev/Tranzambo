@@ -3,13 +3,19 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import JSZip from 'jszip';
 import type {
+  ComparisonChangeItem,
+  CustomIdeaVersion,
   FindingCategory,
   FindingDeepDive,
   FindingSeverity,
+  GroundingSource,
   ImprovementAudit,
   ImprovementFinding,
+  ImprovedVersionSnapshot,
   ImproverSubAgentReport,
+  ReformulatePreset,
 } from '../src/types.ts';
+import { REFORMULATE_PRESET_META } from '../src/utils/staticFallback.ts';
 import { QuotaOrAuthError } from './agents.ts';
 
 function getAiClient(): GoogleGenAI {
@@ -183,6 +189,231 @@ async function extractProjectInput(
   };
 }
 
+function extractGroundingSources(res: unknown): GroundingSource[] {
+  const candidate = (res as { candidates?: Array<{ groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> } }> })?.candidates?.[0];
+  const chunks = candidate?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks)) return [];
+  const seen = new Set<string>();
+  const sources: GroundingSource[] = [];
+  for (const ch of chunks) {
+    const uri = ch?.web?.uri;
+    const title = ch?.web?.title || uri;
+    if (uri && uri.startsWith('https://') && !seen.has(uri)) {
+      seen.add(uri);
+      sources.push({ title: String(title).slice(0, 120), uri });
+    }
+  }
+  return sources.slice(0, 6);
+}
+
+async function runWebResearchSubagent(
+  ai: GoogleGenAI,
+  topic: string,
+  presetDirective: string
+): Promise<{ notes: string; sources: GroundingSource[] }> {
+  try {
+    const res = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: [
+        'Eres el "Subagente de Investigación Web" de Zaravia.',
+        `Consulta referencias reales en la web para fortalecer este proyecto/idea sin copiar ni destruir su identidad:`,
+        `Tema o proyecto: ${topic.slice(0, 500)}`,
+        `Dirección solicitada: ${presetDirective}`,
+        '',
+        'Entrega 3 a 4 hallazgos concretos basados en tendencias, mecánicas probadas o buenas prácticas reales encontradas en la web (en español, breve y accionable).',
+      ].join('\n'),
+      config: {
+        tools: [{ googleSearch: {} }],
+      },
+    });
+    return {
+      notes: (res.text || '').trim().slice(0, 2200),
+      sources: extractGroundingSources(res),
+    };
+  } catch (err) {
+    console.warn('[Zaravia Web Research fallback]:', err instanceof Error ? err.message : String(err));
+    return {
+      notes: 'Referentes contrastados por conocimiento de arquitectura, diseño editorial y validación iterativa.',
+      sources: [],
+    };
+  }
+}
+
+async function synthesizeImprovedSnapshot(params: {
+  ai: GoogleGenAI;
+  title: string;
+  originalSummary: string;
+  contentType: string;
+  findingsSummary: string;
+  preset: ReformulatePreset;
+  presetLabel: string;
+  customNote?: string;
+  previousVersionText?: string;
+  versionNumber: number;
+}): Promise<{
+  weakPoints: string[];
+  snapshot: ImprovedVersionSnapshot;
+}> {
+  const presetMeta = REFORMULATE_PRESET_META.find((p) => p.id === params.preset);
+  const presetDirective = presetMeta
+    ? `${presetMeta.label}: ${presetMeta.hint}`
+    : 'Equilibrada: claridad, identidad propia y solidez';
+
+  const webRes = await runWebResearchSubagent(
+    params.ai,
+    `${params.title} (${params.contentType}) - ${params.originalSummary}`,
+    presetDirective
+  );
+
+  const synthPrompt = [
+    'Eres el "Subagente de Síntesis Comparativa y Reformulación" de Zaravia.',
+    'Tu trabajo NO es borrar ni reemplazar la idea original del autor, sino construir una VERSIÓN MEJORADA (# ' +
+      params.versionNumber +
+      ') y comparar punto por punto qué cambió respecto al original y qué aportó la investigación web.',
+    '',
+    `Título: ${params.title}`,
+    `Tipo de contenido: ${params.contentType}`,
+    `Idea / Proyecto Original:\n${params.originalSummary}`,
+    params.findingsSummary ? `Hallazgos de auditoría:\n${params.findingsSummary}` : '',
+    params.previousVersionText ? `Versión mejorada anterior (no repitas exactamente lo mismo):\n${params.previousVersionText}` : '',
+    `Orientación elegida para esta versión: ${presetDirective}`,
+    params.customNote ? `Nota directa del usuario para esta iteración: ${params.customNote}` : '',
+    `Investigación Web Realizada:\n${webRes.notes}`,
+    '',
+    'Devuelve JSON estricto en español:',
+    '- weakPoints: 2 o 3 puntos débiles breves de la idea original.',
+    '- headline: Título corto de esta versión mejorada.',
+    '- elevatedConcept: Párrafo claro resumiendo la versión mejorada.',
+    '- improvedFullText: Propuesta mejorada completa y coherente respetando la orientación elegida.',
+    '- webResearchSummary: Qué aportó exactamente la investigación web en esta versión.',
+    '- webInsights: Array de 3 aportes clave concretos tomados de la investigación web.',
+    '- changes: Array de 3 a 5 cambios comparables donde cada objeto tiene:',
+    '  * area: Ej. "Gancho central", "Identidad visual", "Mecánica / Arquitectura", "Alcance práctico"',
+    '  * beforeText: Cómo estaba planteado o ausente en la idea original.',
+    '  * afterText: Cómo queda en la versión mejorada.',
+    '  * changeReason: Por qué este cambio hace despegar el proyecto.',
+    '  * webContribution: Qué aportó la investigación web específicamente a este cambio.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const synthSchema = {
+    type: Type.OBJECT,
+    properties: {
+      weakPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+      headline: { type: Type.STRING },
+      elevatedConcept: { type: Type.STRING },
+      improvedFullText: { type: Type.STRING },
+      webResearchSummary: { type: Type.STRING },
+      webInsights: { type: Type.ARRAY, items: { type: Type.STRING } },
+      changes: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            area: { type: Type.STRING },
+            beforeText: { type: Type.STRING },
+            afterText: { type: Type.STRING },
+            changeReason: { type: Type.STRING },
+            webContribution: { type: Type.STRING },
+          },
+          required: ['area', 'beforeText', 'afterText', 'changeReason', 'webContribution'],
+        },
+      },
+    },
+    required: [
+      'weakPoints',
+      'headline',
+      'elevatedConcept',
+      'improvedFullText',
+      'webResearchSummary',
+      'webInsights',
+      'changes',
+    ],
+  };
+
+  type SynthRaw = {
+    weakPoints: string[];
+    headline: string;
+    elevatedConcept: string;
+    improvedFullText: string;
+    webResearchSummary: string;
+    webInsights: string[];
+    changes: Array<{
+      area: string;
+      beforeText: string;
+      afterText: string;
+      changeReason: string;
+      webContribution: string;
+    }>;
+  };
+
+  for (const attempt of [
+    { model: 'gemini-3.1-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 0 },
+    { model: 'gemini-4-neon', thinking: ThinkingLevel.LOW, delayMs: 500 },
+  ]) {
+    if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    try {
+      const res = await params.ai.models.generateContent({
+        model: attempt.model,
+        contents: synthPrompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: synthSchema,
+          thinkingConfig: { thinkingLevel: attempt.thinking },
+          maxOutputTokens: 4096,
+        },
+      });
+      const parsed = JSON.parse(extractJsonText(res.text ?? '{}')) as SynthRaw;
+      if (
+        !looksCorruptedText(parsed.improvedFullText, 25) &&
+        Array.isArray(parsed.changes) &&
+        parsed.changes.length >= 2
+      ) {
+        const changes: ComparisonChangeItem[] = parsed.changes.slice(0, 6).map((ch, idx) => ({
+          id: `chg-v${params.versionNumber}-${idx + 1}-${crypto.randomUUID().slice(0, 4)}`,
+          area: ch.area || `Ajuste ${idx + 1}`,
+          beforeText: ch.beforeText || 'Sin definición explícita en el original.',
+          afterText: ch.afterText || '',
+          changeReason: ch.changeReason || '',
+          webContribution: ch.webContribution || webRes.notes.slice(0, 140),
+        }));
+
+        return {
+          weakPoints: Array.isArray(parsed.weakPoints) ? parsed.weakPoints.slice(0, 4) : [],
+          snapshot: {
+            versionNumber: params.versionNumber,
+            preset: params.preset,
+            presetLabel: params.presetLabel,
+            customNote: params.customNote?.trim() || undefined,
+            headline: parsed.headline || `${params.title} · Versión ${params.versionNumber}`,
+            elevatedConcept: parsed.elevatedConcept || '',
+            improvedFullText: parsed.improvedFullText.trim(),
+            webResearchSummary: parsed.webResearchSummary || webRes.notes.slice(0, 260),
+            webInsights: Array.isArray(parsed.webInsights) ? parsed.webInsights.slice(0, 4) : [],
+            webSources: webRes.sources,
+            changes,
+            createdAt: new Date().toISOString(),
+          },
+        };
+      }
+    } catch (err) {
+      const info = classifyError(err);
+      if (info.isAuth) {
+        throw new QuotaOrAuthError(
+          403,
+          'La clave de Gemini API no es válida o no tiene permisos.'
+        );
+      }
+      if (info.isRateLimit && attempt.model === 'gemini-4-neon') {
+        throw new QuotaOrAuthError(429, 'Se alcanzó el límite temporal de Gemini. Intenta en unos segundos.');
+      }
+    }
+  }
+
+  throw new QuotaOrAuthError(500, 'No se pudo sintetizar la comparativa de versión mejorada.');
+}
+
 interface RawAuditPayload {
   detectedContentType: string;
   detectedLanguageOrMedium: string;
@@ -222,7 +453,7 @@ export async function analyzeWithSubagents(params: {
   }
 
   const stage1Prompt = [
-    'Eres un consejo coordinado de 4 subagentes especializados de Zaravia (Grillo Studios × Clarity Studios).',
+    'Eres un consejo coordinado de subagentes especializados de Zaravia (Grillo Studios × Clarity Studios).',
     'Tu misión NO es programar o generar un juego entero de golpe desde cero, sino: (1) identificar exactamente qué envió el usuario, (2) detectar errores técnicos, huecos de diseño, mejoras de estrategia e identidad para dar mantenimiento y elevar una idea vaga o un proyecto existente, y (3) redactar un borrador de prompt especializado.',
     '',
     'SUBAGENTES QUE DEBEN REPORTAR:',
@@ -346,7 +577,7 @@ export async function analyzeWithSubagents(params: {
     );
   }
 
-  // Stage 2: Prompt Verifier Subagent audits and strengthens the prompt so ANY AI understands and elevates the project
+  // Stage 2: Prompt Verifier Subagent
   let verifiedMasterPrompt = rawStage1.draftMasterPrompt;
   let promptVerificationNotes =
     'Verificado en primera pasada: incluye contexto técnico, objetivos de identidad y mejoras prioritarias.';
@@ -415,6 +646,59 @@ export async function analyzeWithSubagents(params: {
       };
     });
 
+  const derivedTitle =
+    params.projectTitle?.trim() ||
+    (params.file ? path.basename(params.file.originalname) : '') ||
+    rawStage1.detectedContentType;
+
+  const originalRaw = (params.ideaText.trim() || extracted.summaryLabel).slice(0, 4000);
+  const findingsSummaryText = findings
+    .map((f) => `- [${f.severity}] ${f.title}: ${f.recommendation}`)
+    .join('\n');
+
+  // Stage 3: Web Research + Original vs Improved Comparison Synthesis
+  let weakPoints: string[] = [];
+  let initialVersion: ImprovedVersionSnapshot | undefined;
+  let webFallback = false;
+
+  try {
+    const synth = await synthesizeImprovedSnapshot({
+      ai,
+      title: derivedTitle,
+      originalSummary: originalRaw,
+      contentType: `${rawStage1.detectedContentType} (${rawStage1.detectedLanguageOrMedium})`,
+      findingsSummary: findingsSummaryText,
+      preset: 'equilibrada',
+      presetLabel: 'Propuesta inicial mejorada',
+      versionNumber: 1,
+    });
+    weakPoints = synth.weakPoints;
+    initialVersion = synth.snapshot;
+  } catch (err) {
+    webFallback = true;
+    console.warn('[Zaravia Improver Stage 3 Web Synthesis fallback]:', err instanceof Error ? err.message : String(err));
+    initialVersion = {
+      versionNumber: 1,
+      preset: 'equilibrada',
+      presetLabel: 'Propuesta inicial mejorada',
+      headline: `${derivedTitle} · Versión mejorada 1`,
+      elevatedConcept: rawStage1.overallFeedback,
+      improvedFullText: `${rawStage1.overallFeedback}\n\nFrentes aplicados:\n${findingsSummaryText}`,
+      webResearchSummary: 'Síntesis estructurada con los hallazgos técnicos y de identidad detectados.',
+      webInsights: rawStage1.strengths.slice(0, 3),
+      webSources: [],
+      changes: findings.slice(0, 4).map((f, idx) => ({
+        id: `chg-v1-${idx + 1}`,
+        area: f.agentName,
+        beforeText: f.summary,
+        afterText: f.recommendation,
+        changeReason: f.title,
+        webContribution: 'Basado en estándares de calidad y mantenimiento detectados por los subagentes.',
+      })),
+      createdAt: new Date().toISOString(),
+    };
+  }
+
   const elapsed = Date.now() - startedAt;
   const subAgents: ImproverSubAgentReport[] = [
     {
@@ -423,7 +707,7 @@ export async function analyzeWithSubagents(params: {
       role: 'Identifica formato, lenguaje, medio y nivel de madurez',
       status: stage1Fallback ? 'fallback' : 'completed',
       findingsCount: 1,
-      durationMs: Math.max(120, Math.round(elapsed * 0.2)),
+      durationMs: Math.max(120, Math.round(elapsed * 0.16)),
     },
     {
       id: 'sub-inspector',
@@ -431,7 +715,7 @@ export async function analyzeWithSubagents(params: {
       role: 'Detecta fallos lógicos, bugs y deuda de mantenimiento',
       status: stage1Fallback ? 'fallback' : 'completed',
       findingsCount: findings.filter((f) => f.category === 'error' || f.category === 'maintenance').length,
-      durationMs: Math.max(140, Math.round(elapsed * 0.25)),
+      durationMs: Math.max(140, Math.round(elapsed * 0.2)),
     },
     {
       id: 'sub-design',
@@ -439,7 +723,7 @@ export async function analyzeWithSubagents(params: {
       role: 'Evalúa estilo visual, UX, atmósfera y carácter propio',
       status: stage1Fallback ? 'fallback' : 'completed',
       findingsCount: findings.filter((f) => f.category === 'design' || f.category === 'identity').length,
-      durationMs: Math.max(140, Math.round(elapsed * 0.25)),
+      durationMs: Math.max(140, Math.round(elapsed * 0.2)),
     },
     {
       id: 'sub-strategy',
@@ -447,7 +731,15 @@ export async function analyzeWithSubagents(params: {
       role: 'Refina el bucle central, alcance y estructura estratégica',
       status: stage1Fallback ? 'fallback' : 'completed',
       findingsCount: findings.filter((f) => f.category === 'strategy').length,
-      durationMs: Math.max(130, Math.round(elapsed * 0.15)),
+      durationMs: Math.max(130, Math.round(elapsed * 0.14)),
+    },
+    {
+      id: 'sub-web',
+      agentName: 'Investigador Web y Comparador',
+      role: 'Investiga referencias web reales y compara original vs mejora',
+      status: webFallback ? 'fallback' : 'completed',
+      findingsCount: initialVersion?.changes.length ?? 0,
+      durationMs: Math.max(160, Math.round(elapsed * 0.18)),
     },
     {
       id: 'sub-verifier',
@@ -455,19 +747,14 @@ export async function analyzeWithSubagents(params: {
       role: 'Audita y certifica el prompt maestro para cualquier IA',
       status: verifierFallback ? 'fallback' : 'completed',
       findingsCount: 1,
-      durationMs: Math.max(110, Math.round(elapsed * 0.15)),
+      durationMs: Math.max(110, Math.round(elapsed * 0.12)),
     },
   ];
-
-  const derivedTitle =
-    params.projectTitle?.trim() ||
-    (params.file ? path.basename(params.file.originalname) : '') ||
-    rawStage1.detectedContentType;
 
   return {
     id: `aud-${crypto.randomUUID().slice(0, 10)}`,
     title: derivedTitle.slice(0, 90),
-    inputPreview: (params.ideaText.trim() || extracted.summaryLabel).slice(0, 220),
+    inputPreview: originalRaw.slice(0, 220),
     fileName: params.file ? path.basename(params.file.originalname) : undefined,
     detectedContentType: rawStage1.detectedContentType || 'Proyecto creativo',
     detectedLanguageOrMedium: rawStage1.detectedLanguageOrMedium || 'Multidisciplinario',
@@ -478,6 +765,126 @@ export async function analyzeWithSubagents(params: {
     promptVerificationNotes,
     findings,
     subAgents,
+    originalIdeaSnapshot: {
+      title: derivedTitle,
+      rawText: originalRaw,
+      summary: originalRaw.slice(0, 320),
+      weakPoints,
+    },
+    versions: initialVersion ? [initialVersion] : [],
+    customVersions: [],
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export async function reformulateImprovementVersion(params: {
+  audit: ImprovementAudit;
+  preset: ReformulatePreset;
+  customNote?: string;
+}): Promise<ImprovedVersionSnapshot> {
+  const ai = getAiClient();
+  const nextNumber = (params.audit.versions?.length ?? 0) + 1;
+  const presetMeta = REFORMULATE_PRESET_META.find((p) => p.id === params.preset);
+  const presetLabel = presetMeta?.label ?? 'Reformulacion iterativa';
+  const origSummary =
+    params.audit.originalIdeaSnapshot?.rawText ||
+    params.audit.inputPreview ||
+    params.audit.title;
+  const prevVersion = params.audit.versions?.[params.audit.versions.length - 1];
+  const findingsSummary = params.audit.findings
+    .map((f) => `- [${f.severity}] ${f.title}: ${f.recommendation}`)
+    .join('\n');
+
+  const { snapshot } = await synthesizeImprovedSnapshot({
+    ai,
+    title: params.audit.title,
+    originalSummary: origSummary,
+    contentType: `${params.audit.detectedContentType} (${params.audit.detectedLanguageOrMedium})`,
+    findingsSummary,
+    preset: params.preset,
+    presetLabel,
+    customNote: params.customNote,
+    previousVersionText: prevVersion?.improvedFullText,
+    versionNumber: nextNumber,
+  });
+
+  return snapshot;
+}
+
+export async function synthesizeCustomVersion(params: {
+  audit: ImprovementAudit;
+  sourceVersion: ImprovedVersionSnapshot;
+  selectedChangeIds: string[];
+  customName?: string;
+  customNote?: string;
+}): Promise<CustomIdeaVersion> {
+  const ai = getAiClient();
+  const originalText =
+    params.audit.originalIdeaSnapshot?.rawText ||
+    params.audit.inputPreview ||
+    params.audit.title;
+
+  const selectedSet = new Set(params.selectedChangeIds);
+  const keptChanges = params.sourceVersion.changes.filter((c) => selectedSet.has(c.id));
+  const excludedChanges = params.sourceVersion.changes.filter((c) => !selectedSet.has(c.id));
+
+  const prompt = [
+    'Eres el editor integrador de Zaravia.',
+    'El usuario comparó su IDEA ORIGINAL con la VERSIÓN MEJORADA y seleccionó EXACTAMENTE qué cambios desea conservar (sin alterar ni sobrescribir su idea original).',
+    '',
+    `IDEA ORIGINAL (intacta):\n${originalText}`,
+    '',
+    `CAMBIOS QUE EL USUARIO QUIERE CONSERVAR:\n${
+      keptChanges.map((c) => `- [${c.area}] ${c.afterText}`).join('\n') || '(Ninguno marcado, mantener original con ajuste manual)'
+    }`,
+    '',
+    `CAMBIOS QUE EL USUARIO DESCARTÓ (NO incluir):\n${
+      excludedChanges.map((c) => `- [${c.area}] ${c.beforeText}`).join('\n') || '(Ninguno)'
+    }`,
+    params.customNote ? `Nota adicional del creador:\n${params.customNote}` : '',
+    '',
+    'Redacta en español una síntesis limpia y unificada llamada "synthesizedText" que integre la esencia de la idea original + únicamente los cambios seleccionados.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  let synthesizedText = '';
+  try {
+    const res = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite',
+      contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        maxOutputTokens: 2048,
+      },
+    });
+    synthesizedText = (res.text || '').trim();
+  } catch {
+    synthesizedText = '';
+  }
+
+  if (!synthesizedText || synthesizedText.length < 25) {
+    synthesizedText = [
+      `Base original conservada: ${originalText}`,
+      '',
+      `Cambios elegidos (${keptChanges.length}):`,
+      ...keptChanges.map((k) => `• [${k.area}] ${k.afterText}`),
+      params.customNote ? `\nNota propia: ${params.customNote}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return {
+    id: `cust-${crypto.randomUUID().slice(0, 8)}`,
+    name:
+      params.customName?.trim() ||
+      `Versión personalizada #${(params.audit.customVersions?.length ?? 0) + 1}`,
+    sourceVersionNumber: params.sourceVersion.versionNumber,
+    selectedChangeIds: params.selectedChangeIds,
+    customNote: params.customNote?.trim() || undefined,
+    synthesizedText,
+    keptChangesSummary: keptChanges.map((k) => `${k.area}: ${k.afterText}`),
     createdAt: new Date().toISOString(),
   };
 }
@@ -818,7 +1225,6 @@ export async function applyCorrectionsToUploadedFile(params: {
       for (const updated of parsedResult.updatedFiles) {
         const cleanPath = path.posix.normalize(updated.path || '');
         if (!isSafeArchiveEntryPath(cleanPath)) continue;
-        // Only overwrite known editable paths from the uploaded file/archive
         if (!allowedPaths.has(cleanPath)) continue;
         zipOut.file(cleanPath, updated.content);
         if (!isZip && cleanPath === safeOriginalName) {
@@ -841,7 +1247,6 @@ export async function applyCorrectionsToUploadedFile(params: {
       );
       outputZipBuffer = await zipOut.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     } else {
-      // Zip contained no editable text files
       const zipOut = loadedZip ?? new JSZip();
       appliedSummary =
         'El paquete .zip no contenía archivos de texto o código modificables directamente; se conservó intacto el contenido original y se incluyó la guía completa CORRECCIONES_ZARAVIA.md dentro del paquete.';
@@ -864,7 +1269,6 @@ export async function applyCorrectionsToUploadedFile(params: {
       outputZipBuffer = await zipOut.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     }
   } else {
-    // Non-text binary upload (image/audio/video): bundle original upload + structured remediation markdown into .zip
     const zipOut = new JSZip();
     zipOut.file(safeOriginalName, params.sourceBuffer);
     appliedSummary = `El archivo "${safeOriginalName}" es multimedia/binario, por lo que se conservó íntegramente el archivo original dentro del paquete .zip junto con el documento CORRECCIONES_ZARAVIA.md que detalla los ajustes de diseño, identidad y estrategia detectados.`;
@@ -915,4 +1319,3 @@ export async function applyCorrectionsToUploadedFile(params: {
     fixedFindingIds,
   };
 }
-

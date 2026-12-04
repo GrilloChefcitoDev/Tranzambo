@@ -21,26 +21,26 @@ export function HeroBanner({
   const [imgError, setImgError] = useState(false);
 
   return (
-    <section id="inicio" className="pt-10 pb-14 sm:pt-14 sm:pb-20 bg-white border-b border-[#E2E6F0]">
+    <section id="inicio" className="pt-10 pb-14 sm:pt-16 sm:pb-20 bg-gradient-to-b from-white via-white to-[#F6F7FB] border-b border-[#E2E6F0]">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           {/* Left Editorial Column */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="text-sm font-semibold text-[#2541B2] mb-3">
+            <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#2541B2] mb-3">
               Grillo Studios × Clarity Studios
             </p>
-            <h1 className="font-display text-[clamp(2.25rem,4vw,3.5rem)] font-extrabold leading-[1.08] tracking-tight text-[#121629] [text-wrap:balance] mb-5">
+            <h1 className="font-display text-[clamp(2.25rem,4vw,3.5rem)] font-extrabold leading-[1.06] tracking-tight text-[#121629] [text-wrap:balance] mb-5">
               Donde mundos opuestos chocan en una sola idea.
             </h1>
             <p className="text-base sm:text-lg text-[#475069] leading-relaxed max-w-xl mb-7">
-              Zaravia cruza deportes, ficción, política mundial, música y objetos cotidianos en una ruleta multiagente para que jamás obtengas fórmulas repetidas. Explora por temas, califica del 1 al 10 y comparte tus obras.
+              Zaravia cruza deportes, ficción, política mundial, música y objetos cotidianos en una ruleta multiagente para que jamás obtengas fórmulas repetidas. Explora por temas, mejora proyectos con investigación web, vota del 1 al 10 y comparte tus obras.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
                 onClick={onJumpToRoulette}
-                className="px-6 py-3 bg-[#E84E3C] hover:bg-[#D13B29] text-white font-semibold text-sm sm:text-base rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                className="px-6 py-3 bg-[#E84E3C] hover:bg-[#D13B29] text-white font-bold text-sm sm:text-base rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-sm hover:-translate-y-0.5"
               >
                 Girar la ruleta
               </button>
@@ -48,7 +48,7 @@ export function HeroBanner({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="px-5 py-3 bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629] font-semibold text-sm sm:text-base rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-5 py-3 bg-[#F1F3F9] hover:bg-[#E5E9F4] border border-[#E2E6F0] text-[#121629] font-semibold text-sm sm:text-base rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Crear perfil
                 </button>
@@ -72,19 +72,19 @@ export function HeroBanner({
             </div>
 
             <div className="mt-8 pt-6 border-t border-[#E2E6F0] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#475069]">
-              <span>Nombres estilo Zaravia</span>
+              <span className="font-medium text-[#121629]">Nombres estilo Zaravia</span>
               <span aria-hidden="true">·</span>
-              <span>Mezcla cruzada real</span>
+              <span>Comparativa y mejora web</span>
               <span aria-hidden="true">·</span>
-              <span>Votos 1 al 10 y likes</span>
+              <span>Marcos bicolor personalizados</span>
               <span aria-hidden="true">·</span>
-              <span>Ajedrez, Wordless y música</span>
+              <span>Juegos y estudio sonoro</span>
             </div>
           </div>
 
           {/* Right Custom Stylized Graphic-Novel Hero Illustration */}
           <div className="lg:col-span-6 flex">
-            <div className="relative w-full rounded-2xl overflow-hidden bg-[#121629] border border-[#E2E6F0] shadow-md min-h-[290px] lg:min-h-[390px] flex items-center justify-center">
+            <div className="relative w-full rounded-2xl overflow-hidden bg-[#121629] border border-[#121629]/15 shadow-lg min-h-[300px] lg:min-h-[410px] flex items-center justify-center">
               {!imgError ? (
                 <img
                   src={ZARAVIA_BANNER_SRC}
@@ -100,6 +100,11 @@ export function HeroBanner({
                   <p className="text-sm text-slate-300 mt-1">Grillo Studios × Clarity Studios</p>
                 </div>
               )}
+              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#121629]/65 to-transparent pointer-events-none" />
+              <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-[11px] font-semibold text-white/90 pointer-events-none">
+                <span>Estudio creativo interactivo</span>
+                <span className="text-[#E89B26]">Edición Zaravia</span>
+              </div>
             </div>
           </div>
         </div>

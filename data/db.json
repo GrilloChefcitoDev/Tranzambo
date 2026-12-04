@@ -3,17 +3,34 @@
   "publications": [
     {
       "id": "pub-seed-1",
-      "authorId": "maypop-resident",
-      "authorName": "Maypop",
-      "authorOccupation": "Creadora residente en Zaravia",
+      "authorId": "zaravia-atelier",
+      "authorName": "Solvanya Atelier",
+      "authorOccupation": "Estudio residente · Diseño de mundos, Cómic",
+      "authorOccupations": [
+        "Estudio residente",
+        "Diseño de mundos",
+        "Cómic"
+      ],
       "authorAgeGroup": "adult",
-      "authorAvatar": "/src/assets/images/maypop_avatar_1796271606311.jpg",
-      "authorFrame": "coral",
-      "authorBannerUrl": "/src/assets/images/maypop_banner_1796271608673.jpg",
+      "authorAvatar": "/src/assets/images/zaravia_studio_avatar_1796354241600.jpg",
+      "authorAvatarAdjust": {
+        "scale": 1,
+        "posX": 50,
+        "posY": 50
+      },
+      "authorFrame": "mariposa_prisma",
+      "authorFramePrimary": "#E84E3C",
+      "authorFrameSecondary": "#2541B2",
+      "authorBannerUrl": "/src/assets/images/zaravia_studio_banner_1796354242554.jpg",
       "authorBannerKind": "image",
       "authorBannerColor": "#2541B2",
-      "authorBio": "Exploro cruces imposibles entre deportes, cómic, música y diseño de mecánicas para que cada idea tenga alma propia.",
-      "authorStatus": "Mezclando mundos en el taller",
+      "authorBannerAdjust": {
+        "scale": 1,
+        "posX": 50,
+        "posY": 50
+      },
+      "authorBio": "Colección oficial de Grillo Studios × Clarity Studios: cruzamos deportes, narrativa gráfica, música e ingeniería para encender ideas únicas.",
+      "authorStatus": "Mezclando universos en Zaravia",
       "title": "Solvanya — Cómic de esgrima orbital y parlamento costero",
       "category": "Historieta / Cómic",
       "relatedThemes": [
@@ -38,16 +55,32 @@
     },
     {
       "id": "pub-seed-2",
-      "authorId": "maypop-resident",
-      "authorName": "Maypop",
-      "authorOccupation": "Creadora residente en Zaravia",
+      "authorId": "seed-creator-2",
+      "authorName": "Mateo Salcedo",
+      "authorOccupation": "Desarrollador de videojuegos, Músico",
+      "authorOccupations": [
+        "Desarrollador de videojuegos",
+        "Músico"
+      ],
       "authorAgeGroup": "adult",
-      "authorAvatar": "/src/assets/images/maypop_avatar_1796271606311.jpg",
-      "authorFrame": "gold",
-      "authorBannerUrl": "/src/assets/images/maypop_banner_1796271608673.jpg",
+      "authorAvatar": "/src/assets/images/zaravia_seed_kirella_1796236369721.jpg",
+      "authorAvatarAdjust": {
+        "scale": 1,
+        "posX": 50,
+        "posY": 50
+      },
+      "authorFrame": "doble_corona",
+      "authorFramePrimary": "#2541B2",
+      "authorFrameSecondary": "#E89B26",
+      "authorBannerUrl": "/src/assets/images/zaravia_studio_banner_1796354242554.jpg",
       "authorBannerKind": "image",
-      "authorBannerColor": "#2541B2",
-      "authorBio": "Exploro cruces imposibles entre deportes, cómic, música y diseño de mecánicas para que cada idea tenga alma propia.",
+      "authorBannerColor": "#121629",
+      "authorBannerAdjust": {
+        "scale": 1,
+        "posX": 50,
+        "posY": 50
+      },
+      "authorBio": "Combino mecánicas rítmicas con tácticas de fútbol y narrativa gráfica en prototipos independientes.",
       "authorStatus": "Diseñando niveles musicales",
       "title": "Kirella — Prototipo táctico de fútbol, ópera y botánica",
       "category": "Videojuego",
@@ -122,36 +155,42 @@
     {
       "id": "cmt-seed-1",
       "publicationId": "pub-seed-1",
-      "authorId": "maypop-resident",
-      "authorName": "Maypop",
-      "authorOccupation": "Creadora residente en Zaravia",
-      "authorAvatar": "/src/assets/images/maypop_avatar_1796271606311.jpg",
-      "authorFrame": "coral",
-      "text": "Publico aquí la primera lámina de Solvanya. ¡Díganme qué puntaje del 1 al 10 le dan al cruce entre esgrima y parlamento!",
+      "authorId": "zaravia-atelier",
+      "authorName": "Solvanya Atelier",
+      "authorOccupation": "Estudio residente · Diseño de mundos, Cómic",
+      "authorAvatar": "/src/assets/images/zaravia_studio_avatar_1796354241600.jpg",
+      "authorFrame": "mariposa_prisma",
+      "authorFramePrimary": "#E84E3C",
+      "authorFrameSecondary": "#2541B2",
+      "text": "Publicamos aquí la primera lámina de Solvanya. ¡Cuéntanos qué puntaje del 1 al 10 le das al cruce entre esgrima y parlamento!",
       "createdAt": "2026-11-29T09:15:00.000Z"
     }
   ],
   "wallComments": [
     {
       "id": "wall-seed-1",
-      "authorId": "maypop-resident",
-      "authorName": "Maypop",
-      "authorOccupation": "Creadora residente en Zaravia",
-      "authorAvatar": "/src/assets/images/maypop_avatar_1796271606311.jpg",
-      "authorFrame": "coral",
+      "authorId": "zaravia-atelier",
+      "authorName": "Solvanya Atelier",
+      "authorOccupation": "Estudio residente · Diseño de mundos, Cómic",
+      "authorAvatar": "/src/assets/images/zaravia_studio_avatar_1796354241600.jpg",
+      "authorFrame": "mariposa_prisma",
+      "authorFramePrimary": "#E84E3C",
+      "authorFrameSecondary": "#2541B2",
       "topicTag": "Mezclas Locas",
-      "text": "Ayer la ruleta me mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió mi mejor diseño de personajes del mes.",
+      "text": "Ayer la ruleta nos mezcló natación sincronizada, mitología nórdica, inflación bancaria y una licuadora. Salió nuestro mejor diseño de personajes del mes.",
       "createdAt": "2026-12-01T14:30:00.000Z"
     },
     {
       "id": "wall-seed-2",
       "authorId": "seed-creator-2",
       "authorName": "Mateo Salcedo",
-      "authorOccupation": "Diseñador de juegos",
-      "authorAvatar": "/src/assets/images/maypop_avatar_1796271606311.jpg",
-      "authorFrame": "cobalt",
+      "authorOccupation": "Desarrollador de videojuegos, Músico",
+      "authorAvatar": "/src/assets/images/zaravia_seed_kirella_1796236369721.jpg",
+      "authorFrame": "doble_corona",
+      "authorFramePrimary": "#2541B2",
+      "authorFrameSecondary": "#E89B26",
       "topicTag": "Grillo × Clarity",
-      "text": "El laboratorio de mejora multiagente me ayudó a detectar tres huecos en mi bucle de juego y me dio un prompt listo para continuar sin perder mi estilo.",
+      "text": "El laboratorio de mejora multiagente nos ayudó a comparar la idea original con la versión mejorada y elegir justo qué cambios conservar sin perder identidad.",
       "createdAt": "2026-12-01T19:45:00.000Z"
     }
   ],

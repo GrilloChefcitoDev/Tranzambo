@@ -1,18 +1,44 @@
 export type AgeGroup = 'child' | 'teen' | 'adult' | 'senior';
 
-export type AvatarFrameId = 'none' | 'coral' | 'gold' | 'cobalt' | 'emerald' | 'prism';
+export type AvatarFrameId =
+  | 'none'
+  | 'doble_corona'
+  | 'mariposa_prisma'
+  | 'eclipse_orbital'
+  | 'llama_forja'
+  | 'cristal_cyber'
+  | 'corona_laurel'
+  | 'onda_sonora'
+  // Legacy aliases mapped automatically to rich frames
+  | 'coral'
+  | 'gold'
+  | 'cobalt'
+  | 'emerald'
+  | 'prism';
+
 export type BannerKind = 'color' | 'image' | 'gif' | 'video';
+
+export interface MediaAdjust {
+  scale: number; // 1.0 to 2.2
+  posX: number;  // 0 to 100 (%)
+  posY: number;  // 0 to 100 (%)
+}
 
 export interface AuthorIdentity {
   id: string;
   username: string;
   occupation: string;
+  occupations?: string[];
   bio: string;
   avatarUrl: string;
+  avatarAdjust?: MediaAdjust;
   avatarFrame: AvatarFrameId;
+  frameColorPrimary?: string;
+  frameColorSecondary?: string;
   bannerUrl: string;
   bannerKind: BannerKind;
   bannerColor: string;
+  bannerAdjust?: MediaAdjust;
   customStatus: string;
   createdAt?: string;
 }
@@ -23,12 +49,17 @@ export interface UserProfile {
   email: string;
   ageGroup: AgeGroup;
   occupation: string;
+  occupations?: string[];
   bio: string;
   avatarUrl: string;
+  avatarAdjust?: MediaAdjust;
   avatarFrame: AvatarFrameId;
+  frameColorPrimary?: string;
+  frameColorSecondary?: string;
   bannerUrl: string;
   bannerKind: BannerKind;
   bannerColor: string;
+  bannerAdjust?: MediaAdjust;
   customStatus: string;
   createdAt: string;
 }
@@ -86,12 +117,17 @@ export interface Publication {
   authorId: string;
   authorName: string;
   authorOccupation: string;
+  authorOccupations?: string[];
   authorAgeGroup: AgeGroup;
   authorAvatar?: string;
+  authorAvatarAdjust?: MediaAdjust;
   authorFrame?: AvatarFrameId;
+  authorFramePrimary?: string;
+  authorFrameSecondary?: string;
   authorBannerUrl?: string;
   authorBannerKind?: BannerKind;
   authorBannerColor?: string;
+  authorBannerAdjust?: MediaAdjust;
   authorBio?: string;
   authorStatus?: string;
   title: string;
@@ -127,7 +163,10 @@ export interface PublicationComment {
   authorName: string;
   authorOccupation: string;
   authorAvatar?: string;
+  authorAvatarAdjust?: MediaAdjust;
   authorFrame?: AvatarFrameId;
+  authorFramePrimary?: string;
+  authorFrameSecondary?: string;
   text: string;
   createdAt: string;
 }
@@ -138,7 +177,10 @@ export interface WallComment {
   authorName: string;
   authorOccupation: string;
   authorAvatar?: string;
+  authorAvatarAdjust?: MediaAdjust;
   authorFrame?: AvatarFrameId;
+  authorFramePrimary?: string;
+  authorFrameSecondary?: string;
   topicTag: string;
   text: string;
   createdAt: string;
@@ -194,6 +236,56 @@ export interface RemediationResult {
   generatedAt: string;
 }
 
+export type ReformulatePreset =
+  | 'equilibrada'
+  | 'sorprendente'
+  | 'practica'
+  | 'breve'
+  | 'divertida'
+  | 'tecnica';
+
+export interface ComparisonChangeItem {
+  id: string;
+  area: string;
+  beforeText: string;
+  afterText: string;
+  changeReason: string;
+  webContribution: string;
+}
+
+export interface ImprovedVersionSnapshot {
+  versionNumber: number;
+  preset: ReformulatePreset;
+  presetLabel: string;
+  customNote?: string;
+  headline: string;
+  elevatedConcept: string;
+  improvedFullText: string;
+  webResearchSummary: string;
+  webInsights: string[];
+  webSources: GroundingSource[];
+  changes: ComparisonChangeItem[];
+  createdAt: string;
+}
+
+export interface CustomIdeaVersion {
+  id: string;
+  name: string;
+  sourceVersionNumber: number;
+  selectedChangeIds: string[];
+  customNote?: string;
+  synthesizedText: string;
+  keptChangesSummary: string[];
+  createdAt: string;
+}
+
+export interface OriginalIdeaSnapshot {
+  title: string;
+  rawText: string;
+  summary: string;
+  weakPoints: string[];
+}
+
 export interface ImprovementAudit {
   id: string;
   title: string;
@@ -210,6 +302,8 @@ export interface ImprovementAudit {
   promptVerificationNotes: string;
   findings: ImprovementFinding[];
   subAgents: ImproverSubAgentReport[];
+  originalIdeaSnapshot?: OriginalIdeaSnapshot;
+  versions?: ImprovedVersionSnapshot[];
+  customVersions?: CustomIdeaVersion[];
   createdAt: string;
 }
-

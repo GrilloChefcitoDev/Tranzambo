@@ -176,15 +176,20 @@ export function Header({
         {/* Zone 1: Zaravia's own emblem + wordmark */}
         <a
           href="#inicio"
-          className="flex items-center gap-2.5 text-[#121629] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E84E3C] rounded"
+          className="flex items-center gap-2.5 text-[#121629] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E84E3C] rounded-lg"
         >
           <img
             src={ZARAVIA_LOGO_SRC}
             alt="Logotipo oficial de Zaravia"
             referrerPolicy="no-referrer"
-            className="w-9 h-9 rounded-xl object-cover border border-[#E2E6F0]"
+            className="w-9 h-9 rounded-xl object-cover border border-[#E2E6F0] shadow-2xs"
           />
-          <span className="font-display text-xl font-extrabold tracking-tight">Zaravia</span>
+          <div className="leading-none">
+            <span className="font-display text-xl font-extrabold tracking-tight block">Zaravia</span>
+            <span className="hidden xl:block text-[10px] font-semibold text-[#475069] tracking-wide">
+              Grillo × Clarity
+            </span>
+          </div>
         </a>
 
         {/* Zone 2: 5 concise single-line text nav links */}
@@ -268,16 +273,23 @@ export function Header({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-[#121629] bg-[#F1F3F9] border border-[#E2E6F0] rounded-xl hover:bg-[#E5E9F4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#121629] bg-[#F1F3F9] border border-[#E2E6F0] rounded-xl hover:bg-[#E5E9F4] transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-2"
               title="Ver o editar tu perfil"
             >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#121629]/20"
+                style={{
+                  backgroundColor: user.frameColorPrimary || '#E84E3C',
+                }}
+                aria-hidden="true"
+              />
               {user.username}
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#E84E3C] rounded-xl hover:bg-[#D13B29] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#E84E3C] rounded-xl hover:bg-[#D13B29] transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
             >
               Entrar o registrarse
             </button>
