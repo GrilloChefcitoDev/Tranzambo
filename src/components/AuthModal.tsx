@@ -775,22 +775,22 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/65 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/65 dark:bg-black/75 backdrop-blur-xs p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-3xl rounded-2xl bg-white border border-[#E2E6F0] shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] shadow-2xl p-6 sm:p-8 my-8 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h2 id="auth-modal-title" className="font-display text-2xl font-bold text-[#121629]">
+            <h2 id="auth-modal-title" className="font-display text-2xl font-bold text-[#121629] dark:text-[#EFF3FB]">
               {user
                 ? 'Estudio de Perfil, Encuadre y Marcos'
                 : mode === 'login'
                   ? 'Iniciar sesión en Zaravia'
                   : 'Crear cuenta creativa en Zaravia'}
             </h2>
-            <p className="text-sm text-[#475069] mt-1">
+            <p className="text-sm text-[#475069] dark:text-[#A8B3CF] mt-1">
               {user
                 ? 'Ajusta zoom y posición de tu foto y banner, combina múltiples oficios y personaliza los dos colores de tu marco.'
                 : 'Regístrate eligiendo uno o varios oficios, diseña tu marco bicolor y ajusta tu avatar y banner en vivo.'}
@@ -799,7 +799,7 @@ export function AuthModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-[#475069] hover:text-[#121629] hover:bg-[#F1F3F9] cursor-pointer"
+            className="p-2 rounded-lg text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white hover:bg-[#F1F3F9] dark:hover:bg-[#1B233A] cursor-pointer"
             aria-label="Cerrar ventana"
           >
             <X className="w-5 h-5" />
@@ -807,7 +807,7 @@ export function AuthModal({
         </div>
 
         {!user && (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F1F3F9] rounded-xl mb-6">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F1F3F9] dark:bg-[#1B233A] rounded-xl mb-6">
             <button
               type="button"
               onClick={() => {
@@ -815,7 +815,7 @@ export function AuthModal({
                 setError('');
               }}
               className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                mode === 'login' ? 'bg-white text-[#121629] shadow-2xs' : 'text-[#475069] hover:text-[#121629]'
+                mode === 'login' ? 'bg-white dark:bg-[#2541B2] text-[#121629] dark:text-white shadow-2xs' : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
               }`}
             >
               Iniciar sesión
@@ -827,7 +827,7 @@ export function AuthModal({
                 setError('');
               }}
               className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                mode === 'register' ? 'bg-white text-[#121629] shadow-2xs' : 'text-[#475069] hover:text-[#121629]'
+                mode === 'register' ? 'bg-white dark:bg-[#2541B2] text-[#121629] dark:text-white shadow-2xs' : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
               }`}
             >
               Registrarme
@@ -837,7 +837,7 @@ export function AuthModal({
 
         {/* Live Interactive Profile Card Preview */}
         {(user || mode === 'register') && (
-          <div className="mb-6 rounded-2xl overflow-hidden border border-[#E2E6F0] bg-[#F6F7FB]">
+          <div className="mb-6 rounded-2xl overflow-hidden border border-[#E2E6F0] dark:border-[#283354] bg-[#F6F7FB] dark:bg-[#1A2238]">
             <div
               className="relative h-36 sm:h-40 w-full overflow-hidden"
               style={{
@@ -895,7 +895,7 @@ export function AuthModal({
 
             <div className="px-5 pb-4">
               <div className="-mt-11 mb-2.5 flex items-end justify-between gap-3">
-                <div className="relative p-1.5 rounded-full bg-white shadow-sm">
+                <div className="relative p-1.5 rounded-full bg-white dark:bg-[#1A2238] shadow-sm">
                   <AvatarBadge
                     src={avatarUrl}
                     name={username || 'Zaravia'}
@@ -908,7 +908,7 @@ export function AuthModal({
                   />
                   <label
                     title="Subir foto de avatar"
-                    className="absolute bottom-0 right-0 p-1.5 rounded-full bg-[#121629] text-white hover:bg-[#E84E3C] transition-colors cursor-pointer shadow-md"
+                    className="absolute bottom-0 right-0 p-1.5 rounded-full bg-[#121629] dark:bg-[#2541B2] text-white hover:bg-[#E84E3C] transition-colors cursor-pointer shadow-md"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <input
@@ -921,15 +921,15 @@ export function AuthModal({
                 </div>
 
                 {uploadingMedia && (
-                  <span className="text-xs font-semibold text-[#2541B2]">Subiendo archivo...</span>
+                  <span className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF]">Subiendo archivo...</span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <p className="font-display text-xl font-extrabold text-[#121629]">
+                <p className="font-display text-xl font-extrabold text-[#121629] dark:text-[#EFF3FB]">
                   {username || 'Tu nombre creativo'}
                 </p>
-                <span className="text-xs font-semibold text-[#2541B2]">
+                <span className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF]">
                   {selectedRoles.length > 0
                     ? selectedRoles.join(' · ')
                     : occupationInput || 'Tu labor u oficio'}
@@ -937,9 +937,9 @@ export function AuthModal({
               </div>
 
               {customStatus && (
-                <p className="text-xs text-[#475069] mt-1">Estado: {customStatus}</p>
+                <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-1">Estado: {customStatus}</p>
               )}
-              {bio && <p className="text-xs text-[#121629] mt-1.5 line-clamp-2">{bio}</p>}
+              {bio && <p className="text-xs text-[#121629] dark:text-[#CBD4EA] mt-1.5 line-clamp-2">{bio}</p>}
             </div>
           </div>
         )}
@@ -949,14 +949,14 @@ export function AuthModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="text-sm font-semibold text-[#121629]" htmlFor="auth-username">
+                  <label className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB]" htmlFor="auth-username">
                     Nombre artístico o de usuario (único)
                   </label>
                   {usernameCheck.status === 'checking' && (
-                    <span className="text-[11px] text-[#475069]">Verificando...</span>
+                    <span className="text-[11px] text-[#475069] dark:text-[#A8B3CF]">Verificando...</span>
                   )}
                   {usernameCheck.status === 'ok' && (
-                    <span className="text-[11px] font-semibold text-[#0F8B7D]">
+                    <span className="text-[11px] font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                       {usernameCheck.message}
                     </span>
                   )}
@@ -968,19 +968,19 @@ export function AuthModal({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Ej. Solvanya, Mateo, Brisa..."
-                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border text-sm text-[#121629] ${
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border text-sm text-[#121629] dark:text-[#EFF3FB] ${
                     usernameCheck.status === 'taken'
                       ? 'border-rose-400 focus:ring-rose-400'
-                      : 'border-[#E2E6F0]'
+                      : 'border-[#E2E6F0] dark:border-[#2A3554]'
                   }`}
                 />
                 {usernameCheck.status === 'taken' && usernameCheck.message && (
-                  <p className="text-xs text-rose-700 mt-1 font-medium">{usernameCheck.message}</p>
+                  <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 font-medium">{usernameCheck.message}</p>
                 )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-status">
+                <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-status">
                   Estado personalizado
                 </label>
                 <input
@@ -990,7 +990,7 @@ export function AuthModal({
                   value={customStatus}
                   onChange={(e) => setCustomStatus(e.target.value)}
                   placeholder="Ej. Bocetando cómics con café"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                 />
               </div>
             </div>
@@ -999,9 +999,9 @@ export function AuthModal({
           {!user && mode === 'login' && (
             <div className="space-y-4">
               {rememberedAccounts.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
-                  <p className="text-xs font-bold text-[#121629] inline-flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-[#0F8B7D]" />
+                <div className="p-3.5 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-2">
+                  <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB] inline-flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-[#0F8B7D] dark:text-[#3FD4C2]" />
                     Usuarios recordados (toca uno para no escribirlo)
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -1013,8 +1013,8 @@ export function AuthModal({
                           key={acc.id}
                           className={`inline-flex items-center rounded-xl border transition-colors ${
                             active
-                              ? 'bg-[#121629] text-white border-[#121629]'
-                              : 'bg-white text-[#121629] border-[#E2E6F0]'
+                              ? 'bg-[#121629] dark:bg-[#2541B2] text-white border-[#121629] dark:border-[#4D6BFF]'
+                              : 'bg-white dark:bg-[#0E1424] text-[#121629] dark:text-[#EFF3FB] border-[#E2E6F0] dark:border-[#2A3554]'
                           }`}
                         >
                           <button
@@ -1040,7 +1040,7 @@ export function AuthModal({
                               setRememberedAccounts(removeRememberedAccount(acc.id))
                             }
                             className={`pr-2 py-1.5 text-xs opacity-70 hover:opacity-100 cursor-pointer ${
-                              active ? 'text-slate-300' : 'text-[#475069]'
+                              active ? 'text-slate-300' : 'text-[#475069] dark:text-[#A8B3CF]'
                             }`}
                           >
                             <X className="w-3 h-3" />
@@ -1054,7 +1054,7 @@ export function AuthModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-identifier">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-identifier">
                     Usuario o correo electrónico
                   </label>
                   <input
@@ -1068,12 +1068,12 @@ export function AuthModal({
                       if (pendingAccountChoices.length > 0) setPendingAccountChoices([]);
                     }}
                     placeholder="Tu nombre único o tu@correo.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-password">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-password">
                     Contraseña
                   </label>
                   <input
@@ -1085,14 +1085,14 @@ export function AuthModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                   />
                 </div>
               </div>
 
               {pendingAccountChoices.length > 0 && (
-                <div className="p-4 rounded-xl bg-[#EEF2FF] border border-[#2541B2]/30 space-y-2.5">
-                  <p className="text-xs font-bold text-[#121629]">
+                <div className="p-4 rounded-xl bg-[#EEF2FF] dark:bg-[#1B264B] border border-[#2541B2]/30 dark:border-[#4D6BFF]/40 space-y-2.5">
+                  <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
                     Este correo tiene varias cuentas vinculadas. Elige con cuál quieres entrar:
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1101,7 +1101,7 @@ export function AuthModal({
                         key={choice.id}
                         type="button"
                         onClick={() => void performLogin(choice.id)}
-                        className="p-2.5 rounded-xl bg-white border border-[#E2E6F0] hover:border-[#2541B2] text-left flex items-center gap-2.5 cursor-pointer"
+                        className="p-2.5 rounded-xl bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] hover:border-[#2541B2] dark:hover:border-[#849DFF] text-left flex items-center gap-2.5 cursor-pointer"
                       >
                         <img
                           src={resolveAssetUrl(choice.avatarUrl) || ZARAVIA_DEFAULT_AVATAR}
@@ -1109,8 +1109,8 @@ export function AuthModal({
                           className="w-8 h-8 rounded-full object-cover shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#121629] truncate">{choice.username}</p>
-                          <p className="text-[11px] text-[#475069] truncate">{choice.occupation}</p>
+                          <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB] truncate">{choice.username}</p>
+                          <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF] truncate">{choice.occupation}</p>
                         </div>
                       </button>
                     ))}
@@ -1118,14 +1118,14 @@ export function AuthModal({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354]">
                 <button
                   type="button"
                   onClick={() => setRememberUser((v) => !v)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     rememberUser
                       ? 'bg-[#2541B2] text-white border-[#2541B2]'
-                      : 'bg-white text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                      : 'bg-white dark:bg-[#0E1424] text-[#121629] dark:text-[#EFF3FB] border-[#CBD2E6] dark:border-[#344166] hover:bg-[#EEF1F8] dark:hover:bg-[#1E2740]'
                   }`}
                 >
                   {rememberUser ? (
@@ -1136,12 +1136,12 @@ export function AuthModal({
                   {rememberUser ? 'Usuario recordado ✓' : 'Recordar usuario'}
                 </button>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] dark:text-[#EFF3FB] cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberSession}
                     onChange={(e) => setRememberSession(e.target.checked)}
-                    className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                    className="w-4 h-4 rounded border-[#CBD2E6] dark:border-[#344166] text-[#2541B2] focus:ring-[#2541B2]"
                   />
                   Mantener sesión iniciada al volver a entrar
                 </label>
@@ -1153,7 +1153,7 @@ export function AuthModal({
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-email">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-email">
                     Correo electrónico (máximo 3 cuentas por correo)
                   </label>
                   <input
@@ -1164,15 +1164,15 @@ export function AuthModal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="tu@correo.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                   />
-                  <p className="text-[11px] text-[#475069] mt-1">
+                  <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF] mt-1">
                     Puedes registrar hasta 3 cuentas distintas usando el mismo correo si cada una tiene un nombre único.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-password">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-password">
                     Contraseña (mínimo 6 caracteres)
                   </label>
                   <input
@@ -1184,19 +1184,19 @@ export function AuthModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354]">
                 <button
                   type="button"
                   onClick={() => setRememberUser((v) => !v)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     rememberUser
                       ? 'bg-[#2541B2] text-white border-[#2541B2]'
-                      : 'bg-white text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                      : 'bg-white dark:bg-[#0E1424] text-[#121629] dark:text-[#EFF3FB] border-[#CBD2E6] dark:border-[#344166] hover:bg-[#EEF1F8] dark:hover:bg-[#1E2740]'
                   }`}
                 >
                   {rememberUser ? (
@@ -1207,12 +1207,12 @@ export function AuthModal({
                   {rememberUser ? 'Recordar usuario ✓' : 'Recordar usuario'}
                 </button>
 
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#121629] dark:text-[#EFF3FB] cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberSession}
                     onChange={(e) => setRememberSession(e.target.checked)}
-                    className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                    className="w-4 h-4 rounded border-[#CBD2E6] dark:border-[#344166] text-[#2541B2] focus:ring-[#2541B2]"
                   />
                   Mantener sesión iniciada al volver a entrar
                 </label>
@@ -1223,16 +1223,16 @@ export function AuthModal({
           {(user || mode === 'register') && (
             <>
               {/* Customization Tabs: Marcos Bicolor | Ajustar Avatar | Ajustar Banner */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-4">
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-[#E2E6F0] rounded-xl">
+                  <div className="flex flex-wrap items-center gap-1 p-1 bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl">
                     <button
                       type="button"
                       onClick={() => setAdjustTab('frames')}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                         adjustTab === 'frames'
-                          ? 'bg-[#121629] text-white'
-                          : 'text-[#475069] hover:text-[#121629]'
+                          ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                          : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                       }`}
                     >
                       <Sliders className="w-3.5 h-3.5" />
@@ -1243,8 +1243,8 @@ export function AuthModal({
                       onClick={() => setAdjustTab('avatar')}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                         adjustTab === 'avatar'
-                          ? 'bg-[#121629] text-white'
-                          : 'text-[#475069] hover:text-[#121629]'
+                          ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                          : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                       }`}
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
@@ -1255,8 +1255,8 @@ export function AuthModal({
                       onClick={() => setAdjustTab('banner')}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                         adjustTab === 'banner'
-                          ? 'bg-[#121629] text-white'
-                          : 'text-[#475069] hover:text-[#121629]'
+                          ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                          : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                       }`}
                     >
                       <Move className="w-3.5 h-3.5" />
@@ -1277,8 +1277,8 @@ export function AuthModal({
                             onClick={() => handleSelectFrame(fr.id)}
                             className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col items-center gap-2 ${
                               active
-                                ? 'bg-[#121629] text-white border-[#121629] shadow-sm'
-                                : 'bg-white text-[#121629] border-[#E2E6F0] hover:bg-[#EEF1F8]'
+                                ? 'bg-[#121629] dark:bg-[#2541B2] text-white border-[#121629] dark:border-[#4D6BFF] shadow-sm'
+                                : 'bg-white dark:bg-[#13192B] text-[#121629] dark:text-[#EFF3FB] border-[#E2E6F0] dark:border-[#2A3554] hover:bg-[#EEF1F8] dark:hover:bg-[#1E2740]'
                             }`}
                           >
                             <AvatarBadge
@@ -1298,21 +1298,21 @@ export function AuthModal({
                       })}
                     </div>
 
-                    <p className="text-xs text-[#475069]">
+                    <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                       {customFrameRecipe
                         ? `${customFrameRecipe.name} (${customFrameRecipe.qualityScore}/10) — ${customFrameRecipe.discordComparison}`
                         : activeFrameDef.tagline}
                     </p>
 
                     {/* Iterative Discord-Surpassing Frame Subagent Studio */}
-                    <div className="bg-white border border-[#2541B2]/35 rounded-xl p-4 space-y-3">
+                    <div className="bg-white dark:bg-[#13192B] border border-[#2541B2]/35 dark:border-[#4D6BFF]/45 rounded-xl p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="text-xs font-bold text-[#2541B2] inline-flex items-center gap-1.5">
+                          <p className="text-xs font-bold text-[#2541B2] dark:text-[#849DFF] inline-flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-[#E84E3C]" />
                             Subagentes de Diseño y Verificación de Marcos (Superiores a Discord)
                           </p>
-                          <p className="text-[11px] text-[#475069] mt-0.5">
+                          <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF] mt-0.5">
                             Analizan marcos estándar de Discord, diseñan una geometría dual única y la iteran hasta superar 9/10 en atractivo y contraste.
                           </p>
                         </div>
@@ -1320,7 +1320,7 @@ export function AuthModal({
                           <button
                             type="button"
                             onClick={() => setCustomFrameRecipe(undefined)}
-                            className="text-[11px] font-semibold text-[#E84E3C] hover:underline cursor-pointer"
+                            className="text-[11px] font-semibold text-[#E84E3C] dark:text-[#FF7868] hover:underline cursor-pointer"
                           >
                             Volver a marco base
                           </button>
@@ -1333,13 +1333,13 @@ export function AuthModal({
                           value={frameStylePrompt}
                           onChange={(e) => setFrameStylePrompt(e.target.value)}
                           placeholder="Describe tu vibra ideal (ej. astrolabio solar, cristal cyber, alas de ópera)..."
-                          className="flex-1 px-3 py-2 rounded-lg bg-[#F6F7FB] border border-[#E2E6F0] text-xs text-[#121629]"
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-xs text-[#121629] dark:text-[#EFF3FB]"
                         />
                         <button
                           type="button"
                           onClick={handleDesignCustomFrameWithSubagents}
                           disabled={designingFrame}
-                          className="px-3.5 py-2 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          className="px-3.5 py-2 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                         >
                           <Sparkles className={`w-3.5 h-3.5 text-[#E89B26] ${designingFrame ? 'animate-spin' : ''}`} />
                           {designingFrame ? 'Iterando con subagentes...' : 'Diseñar y verificar marco IA'}
@@ -1347,7 +1347,7 @@ export function AuthModal({
                       </div>
 
                       {frameDesignError && (
-                        <p className="text-xs text-rose-700">{frameDesignError}</p>
+                        <p className="text-xs text-rose-700 dark:text-rose-300">{frameDesignError}</p>
                       )}
 
                       {frameIterations.length > 0 && (
@@ -1355,17 +1355,17 @@ export function AuthModal({
                           {frameIterations.map((it) => (
                             <div
                               key={it.round}
-                              className="p-2.5 rounded-lg bg-[#F6F7FB] border border-[#E2E6F0] space-y-1"
+                              className="p-2.5 rounded-lg bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-1"
                             >
                               <div className="flex items-center justify-between gap-1">
-                                <span className="text-[11px] font-bold text-[#121629] truncate">
+                                <span className="text-[11px] font-bold text-[#121629] dark:text-[#EFF3FB] truncate">
                                   R{it.round} · {it.agentName}
                                 </span>
-                                <span className="font-mono-tabular text-[11px] font-bold text-[#0F8B7D]">
+                                <span className="font-mono-tabular text-[11px] font-bold text-[#0F8B7D] dark:text-[#3FD4C2]">
                                   {it.score.toFixed(1)}/10
                                 </span>
                               </div>
-                              <p className="text-[11px] text-[#475069] leading-snug">
+                              <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF] leading-snug">
                                 {it.critiqueOrAction}
                               </p>
                             </div>
@@ -1376,10 +1376,10 @@ export function AuthModal({
 
                     {/* Dual Color Controls for Frame (e.g. outer ring + inner ring / wing + core) */}
                     {(customFrameRecipe || activeFrameDef.supportsDualColor) && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E2E6F0]">
-                        <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E2E6F0] dark:border-[#283354]">
+                        <div className="bg-white dark:bg-[#13192B] p-3.5 rounded-xl border border-[#E2E6F0] dark:border-[#2A3554] space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-[#121629]">
+                            <span className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
                               {customFrameRecipe ? 'Color primario del marco' : activeFrameDef.dualColorLabelPrimary}
                             </span>
                             <input
@@ -1387,7 +1387,7 @@ export function AuthModal({
                               aria-label={activeFrameDef.dualColorLabelPrimary}
                               value={frameColorPrimary}
                               onChange={(e) => setFrameColorPrimary(e.target.value)}
-                              className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
+                              className="w-7 h-6 rounded border border-[#CBD2E6] dark:border-[#344166] cursor-pointer"
                             />
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -1399,8 +1399,8 @@ export function AuthModal({
                                 onClick={() => setFrameColorPrimary(sw.hex)}
                                 className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                                   frameColorPrimary.toLowerCase() === sw.hex.toLowerCase()
-                                    ? 'border-[#121629] scale-110'
-                                    : 'border-white'
+                                    ? 'border-[#121629] dark:border-white scale-110'
+                                    : 'border-white dark:border-[#13192B]'
                                 }`}
                                 style={{ backgroundColor: sw.hex }}
                               />
@@ -1408,9 +1408,9 @@ export function AuthModal({
                           </div>
                         </div>
 
-                        <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
+                        <div className="bg-white dark:bg-[#13192B] p-3.5 rounded-xl border border-[#E2E6F0] dark:border-[#2A3554] space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-[#121629]">
+                            <span className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
                               {customFrameRecipe ? 'Color secundario del marco' : activeFrameDef.dualColorLabelSecondary}
                             </span>
                             <div className="flex items-center gap-2">
@@ -1422,7 +1422,7 @@ export function AuthModal({
                                   setFrameColorPrimary(frameColorSecondary);
                                   setFrameColorSecondary(tmp);
                                 }}
-                                className="p-1 rounded-md text-[#475069] hover:text-[#121629] hover:bg-[#F1F3F9] cursor-pointer"
+                                className="p-1 rounded-md text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white hover:bg-[#F1F3F9] dark:hover:bg-[#1B233A] cursor-pointer"
                               >
                                 <ArrowLeftRight className="w-3.5 h-3.5" />
                               </button>
@@ -1431,7 +1431,7 @@ export function AuthModal({
                                 aria-label={activeFrameDef.dualColorLabelSecondary}
                                 value={frameColorSecondary}
                                 onChange={(e) => setFrameColorSecondary(e.target.value)}
-                                className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
+                                className="w-7 h-6 rounded border border-[#CBD2E6] dark:border-[#344166] cursor-pointer"
                               />
                             </div>
                           </div>
@@ -1444,8 +1444,8 @@ export function AuthModal({
                                 onClick={() => setFrameColorSecondary(sw.hex)}
                                 className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                                   frameColorSecondary.toLowerCase() === sw.hex.toLowerCase()
-                                    ? 'border-[#121629] scale-110'
-                                    : 'border-white'
+                                    ? 'border-[#121629] dark:border-white scale-110'
+                                    : 'border-white dark:border-[#13192B]'
                                 }`}
                                 style={{ backgroundColor: sw.hex }}
                               />
@@ -1460,13 +1460,13 @@ export function AuthModal({
                 {adjustTab === 'avatar' && (
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#121629]">
+                      <span className="text-xs font-semibold text-[#121629] dark:text-[#EFF3FB]">
                         Avatares base de Zaravia o sube tu propia imagen arriba
                       </span>
                       <button
                         type="button"
                         onClick={() => setAvatarAdjust(DEFAULT_MEDIA_ADJUST)}
-                        className="text-xs font-semibold text-[#2541B2] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
                         Centrar encuadre
@@ -1484,8 +1484,8 @@ export function AuthModal({
                           }}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
                             avatarUrl === av.url
-                              ? 'bg-[#121629] text-white border-[#121629]'
-                              : 'bg-white text-[#121629] border-[#E2E6F0]'
+                              ? 'bg-[#121629] dark:bg-[#2541B2] text-white border-[#121629] dark:border-[#4D6BFF]'
+                              : 'bg-white dark:bg-[#13192B] text-[#121629] dark:text-[#EFF3FB] border-[#E2E6F0] dark:border-[#2A3554]'
                           }`}
                         >
                           {av.label}
@@ -1493,9 +1493,9 @@ export function AuthModal({
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-[#E2E6F0]">
-                      <label className="block text-xs text-[#475069] space-y-1">
-                        <span className="flex justify-between font-semibold text-[#121629]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white dark:bg-[#13192B] p-3.5 rounded-xl border border-[#E2E6F0] dark:border-[#2A3554]">
+                      <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                           <span>Zoom</span>
                           <span className="font-mono-tabular">{avatarAdjust.scale.toFixed(2)}×</span>
                         </span>
@@ -1512,8 +1512,8 @@ export function AuthModal({
                         />
                       </label>
 
-                      <label className="block text-xs text-[#475069] space-y-1">
-                        <span className="flex justify-between font-semibold text-[#121629]">
+                      <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                           <span>Eje horizontal</span>
                           <span className="font-mono-tabular">{avatarAdjust.posX}%</span>
                         </span>
@@ -1530,8 +1530,8 @@ export function AuthModal({
                         />
                       </label>
 
-                      <label className="block text-xs text-[#475069] space-y-1">
-                        <span className="flex justify-between font-semibold text-[#121629]">
+                      <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                        <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                           <span>Eje vertical</span>
                           <span className="font-mono-tabular">{avatarAdjust.posY}%</span>
                         </span>
@@ -1554,7 +1554,7 @@ export function AuthModal({
                 {adjustTab === 'banner' && (
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#121629]">
+                      <span className="text-xs font-semibold text-[#121629] dark:text-[#EFF3FB]">
                         Configuración de tipo, color y ajuste de banner
                       </span>
                       <div className="flex items-center gap-3">
@@ -1565,14 +1565,14 @@ export function AuthModal({
                             setBannerKind('image');
                             setBannerAdjust(DEFAULT_MEDIA_ADJUST);
                           }}
-                          className="text-xs font-semibold text-[#2541B2] hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline cursor-pointer"
                         >
                           Usar horizonte estudio
                         </button>
                         <button
                           type="button"
                           onClick={() => setBannerAdjust(DEFAULT_MEDIA_ADJUST)}
-                          className="text-xs font-semibold text-[#475069] hover:text-[#121629] inline-flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white inline-flex items-center gap-1 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Centrar
@@ -1581,7 +1581,7 @@ export function AuthModal({
                     </div>
 
                     {/* Explicit Banner Type Switcher */}
-                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-white border border-[#E2E6F0] rounded-xl">
+                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl">
                       {(
                         [
                           { id: 'color', label: 'Color sólido' },
@@ -1610,8 +1610,8 @@ export function AuthModal({
                             }}
                             className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                               isActive
-                                ? 'bg-[#121629] text-white'
-                                : 'text-[#475069] hover:text-[#121629]'
+                                ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                                : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                             }`}
                           >
                             {opt.label}
@@ -1621,13 +1621,13 @@ export function AuthModal({
                     </div>
 
                     {/* Banner Color Picker + Presets */}
-                    <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2.5">
+                    <div className="bg-white dark:bg-[#13192B] p-3.5 rounded-xl border border-[#E2E6F0] dark:border-[#2A3554] space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#121629]">
+                        <span className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
                           Color del banner y fondo de encuadre
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono-tabular text-[11px] text-[#475069]">
+                          <span className="font-mono-tabular text-[11px] text-[#475069] dark:text-[#A8B3CF]">
                             {bannerColor.toUpperCase()}
                           </span>
                           <input
@@ -1635,7 +1635,7 @@ export function AuthModal({
                             aria-label="Color personalizado del banner"
                             value={bannerColor}
                             onChange={(e) => setBannerColor(e.target.value)}
-                            className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
+                            className="w-7 h-6 rounded border border-[#CBD2E6] dark:border-[#344166] cursor-pointer"
                           />
                         </div>
                       </div>
@@ -1652,8 +1652,8 @@ export function AuthModal({
                             title={preset.label}
                             className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer inline-flex items-center gap-1.5 ${
                               bannerKind === 'color' && bannerColor.toLowerCase() === preset.value.toLowerCase()
-                                ? 'bg-[#121629] text-white border-[#121629]'
-                                : 'bg-[#F6F7FB] text-[#475069] border-[#E2E6F0]'
+                                ? 'bg-[#121629] dark:bg-[#2541B2] text-white border-[#121629] dark:border-[#4D6BFF]'
+                                : 'bg-[#F6F7FB] dark:bg-[#0E1424] text-[#475069] dark:text-[#A8B3CF] border-[#E2E6F0] dark:border-[#2A3554]'
                             }`}
                           >
                             <span
@@ -1667,9 +1667,9 @@ export function AuthModal({
                     </div>
 
                     {bannerKind !== 'color' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-[#E2E6F0]">
-                        <label className="block text-xs text-[#475069] space-y-1">
-                          <span className="flex justify-between font-semibold text-[#121629]">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white dark:bg-[#13192B] p-3.5 rounded-xl border border-[#E2E6F0] dark:border-[#2A3554]">
+                        <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                             <span>Zoom del banner</span>
                             <span className="font-mono-tabular">{bannerAdjust.scale.toFixed(2)}×</span>
                           </span>
@@ -1686,8 +1686,8 @@ export function AuthModal({
                           />
                         </label>
 
-                        <label className="block text-xs text-[#475069] space-y-1">
-                          <span className="flex justify-between font-semibold text-[#121629]">
+                        <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                             <span>Desplazamiento X</span>
                             <span className="font-mono-tabular">{bannerAdjust.posX}%</span>
                           </span>
@@ -1704,8 +1704,8 @@ export function AuthModal({
                           />
                         </label>
 
-                        <label className="block text-xs text-[#475069] space-y-1">
-                          <span className="flex justify-between font-semibold text-[#121629]">
+                        <label className="block text-xs text-[#475069] dark:text-[#A8B3CF] space-y-1">
+                          <span className="flex justify-between font-semibold text-[#121629] dark:text-[#EFF3FB]">
                             <span>Desplazamiento Y</span>
                             <span className="font-mono-tabular">{bannerAdjust.posY}%</span>
                           </span>
@@ -1728,14 +1728,14 @@ export function AuthModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-age">
+                <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-age">
                   Rango de edad (define la madurez de las combinaciones)
                 </label>
                 <select
                   id="auth-age"
                   value={ageGroup}
                   onChange={(e) => setAgeGroup(e.target.value as AgeGroup)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                 >
                   {AGE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1743,7 +1743,7 @@ export function AuthModal({
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-[#475069] mt-1.5">
+                <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-1.5">
                   {AGE_OPTIONS.find((o) => o.value === ageGroup)?.hint}
                 </p>
               </div>
@@ -1751,11 +1751,11 @@ export function AuthModal({
               {/* Multi-Occupation Registration / Editing */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="text-sm font-semibold text-[#121629]" htmlFor="auth-occupation">
+                  <label className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB]" htmlFor="auth-occupation">
                     Labores, oficios o estudios múltiples (separados por comas)
                   </label>
                   {selectedRoles.length > 0 && (
-                    <span className="text-xs font-semibold text-[#0F8B7D]">
+                    <span className="text-xs font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                       {selectedRoles.length} {selectedRoles.length === 1 ? 'oficio activo' : 'oficios combinados'}
                     </span>
                   )}
@@ -1768,10 +1768,10 @@ export function AuthModal({
                   value={occupationInput}
                   onChange={(e) => handleOccupationInputChange(e.target.value)}
                   placeholder="Ej. Ilustrador, Programador web, Músico"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                 />
 
-                <p className="text-xs text-[#475069] mt-1.5 leading-relaxed">
+                <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-1.5 leading-relaxed">
                   <strong>Selección múltiple:</strong> puedes escribir tantas ocupaciones o áreas de estudio como tengas separadas por comas (ej. <em>Ilustrador, Programador web, Músico</em>) o hacer clic en varias sugerencias abajo para sumarlas automáticamente. Así Zaravia adapta la ruleta y muestra todos tus roles en tu tarjeta.
                 </p>
 
@@ -1783,7 +1783,7 @@ export function AuthModal({
                         type="button"
                         onClick={() => handleToggleOccupationSuggestion(role)}
                         title={`Quitar "${role}"`}
-                        className="text-xs px-2.5 py-1 rounded-lg font-semibold bg-[#EEF2FF] text-[#2541B2] border border-[#2541B2]/25 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors cursor-pointer inline-flex items-center gap-1"
+                        className="text-xs px-2.5 py-1 rounded-lg font-semibold bg-[#EEF2FF] dark:bg-[#1B264B] text-[#2541B2] dark:text-[#849DFF] border border-[#2541B2]/25 dark:border-[#4D6BFF]/40 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-200 hover:border-rose-200 dark:hover:border-rose-800/60 transition-colors cursor-pointer inline-flex items-center gap-1"
                       >
                         <span>{role}</span>
                         <X className="w-3 h-3" />
@@ -1804,14 +1804,14 @@ export function AuthModal({
                         onClick={() => handleToggleOccupationSuggestion(item)}
                         className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-colors cursor-pointer inline-flex items-center gap-1 ${
                           isSelected
-                            ? 'bg-[#121629] text-white'
-                            : 'bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629]'
+                            ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                            : 'bg-[#F1F3F9] dark:bg-[#1B233A] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB]'
                         }`}
                       >
                         {isSelected ? (
                           <Check className="w-3 h-3 text-[#E89B26]" />
                         ) : (
-                          <Plus className="w-3 h-3 text-[#475069]" />
+                          <Plus className="w-3 h-3 text-[#475069] dark:text-[#A8B3CF]" />
                         )}
                         {item}
                       </button>
@@ -1821,7 +1821,7 @@ export function AuthModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="auth-bio">
+                <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="auth-bio">
                   Descripción / Acerca de ti
                 </label>
                 <textarea
@@ -1831,20 +1831,20 @@ export function AuthModal({
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Cuéntale a la comunidad qué te inspira crear..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                 />
               </div>
             </>
           )}
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-sm text-rose-800 dark:text-rose-200">
               {error}
             </div>
           )}
 
           {successMsg && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-sm text-emerald-800 dark:text-emerald-200">
               {successMsg}
             </div>
           )}
@@ -1858,7 +1858,7 @@ export function AuthModal({
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     currentUserRemembered
                       ? 'bg-[#2541B2] text-white border-[#2541B2]'
-                      : 'bg-[#F6F7FB] text-[#121629] border-[#CBD2E6] hover:bg-[#EEF1F8]'
+                      : 'bg-[#F6F7FB] dark:bg-[#0E1424] text-[#121629] dark:text-[#EFF3FB] border-[#CBD2E6] dark:border-[#344166] hover:bg-[#EEF1F8] dark:hover:bg-[#1E2740]'
                   }`}
                 >
                   {currentUserRemembered ? (
@@ -1874,7 +1874,7 @@ export function AuthModal({
                     onLogout();
                     onClose();
                   }}
-                  className="px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2 text-sm font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer"
                 >
                   Cerrar sesión
                 </button>

@@ -812,17 +812,17 @@ export function ImproveSection({
   const customVersionsList: CustomIdeaVersion[] = currentAudit?.customVersions ?? [];
 
   return (
-    <section id="mejorar" className="py-14 sm:py-18 border-b border-[#E2E6F0] bg-white">
+    <section id="mejorar" className="py-14 sm:py-18 border-b border-[#E2E6F0] dark:border-[#242E4A] bg-white dark:bg-[#13192B] transition-colors">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-10">
         {/* Header */}
         <div className="max-w-3xl">
-          <p className="text-sm font-semibold text-[#E84E3C] mb-2">
+          <p className="text-sm font-semibold text-[#E84E3C] dark:text-[#FF7868] mb-2">
             Auditoría multiagente con investigación web, comparativa y versiones a medida
           </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
+          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] dark:text-[#EFF3FB] [text-wrap:balance]">
             Laboratorio para Mejorar Tu Idea o Proyecto
           </h2>
-          <p className="text-base text-[#475069] mt-2">
+          <p className="text-base text-[#475069] dark:text-[#A8B3CF] mt-2">
             Envía una idea, código o archivo .zip. Seis subagentes investigan referentes web, detectan mejoras técnicas/estéticas, comparan tu versión original frente a la mejorada, te dejan elegir qué cambios conservar sin tocar tu original y reformulan en segundos.
           </p>
         </div>
@@ -831,10 +831,10 @@ export function ImproveSection({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <form
             onSubmit={handleAnalyzeSubmit}
-            className="lg:col-span-7 bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 sm:p-7 space-y-4"
+            className="lg:col-span-7 bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-2xl p-6 sm:p-7 space-y-4"
           >
             <div>
-              <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="imp-title">
+              <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="imp-title">
                 Nombre de tu proyecto o idea
               </label>
               <input
@@ -843,12 +843,12 @@ export function ImproveSection({
                 value={projectTitle}
                 onChange={(e) => setProjectTitle(e.target.value)}
                 placeholder="Ej. Solvanya v0.2, Mi cómic costero, Prototipo de plataforma..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E6F0] text-sm text-[#121629]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B]"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="imp-text">
+              <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="imp-text">
                 Describe tu idea, problema actual o pega código / notas
               </label>
               <textarea
@@ -857,21 +857,21 @@ export function ImproveSection({
                 value={ideaText}
                 onChange={(e) => setIdeaText(e.target.value)}
                 placeholder="Cuéntanos qué quieres construir, qué falla o qué se siente genérico todavía..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E6F0] text-sm text-[#121629]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B]"
               />
             </div>
 
             <label
               htmlFor="imp-file"
-              className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-[#CBD2E6] bg-white hover:bg-[#EEF1F8] transition-colors cursor-pointer"
+              className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border-2 border-dashed border-[#CBD2E6] dark:border-[#34436D] bg-white dark:bg-[#0E1424] hover:bg-[#EEF1F8] dark:hover:bg-[#162038] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <UploadCloud className="w-6 h-6 text-[#2541B2] shrink-0" />
+                <UploadCloud className="w-6 h-6 text-[#2541B2] dark:text-[#849DFF] shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#121629] truncate">
+                  <p className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] truncate">
                     {projectFile ? projectFile.name : 'Adjuntar archivo, código o proyecto (.zip)'}
                   </p>
-                  <p className="text-xs text-[#475069]">
+                  <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                     Código (.ts, .js, .py, .cs, .html, .css), texto, .zip, imagen, audio o video
                   </p>
                 </div>
@@ -883,7 +883,7 @@ export function ImproveSection({
                     e.preventDefault();
                     setProjectFile(null);
                   }}
-                  className="text-xs font-semibold text-[#E84E3C] hover:underline shrink-0"
+                  className="text-xs font-semibold text-[#E84E3C] dark:text-[#FF7868] hover:underline shrink-0"
                 >
                   Quitar
                 </button>
@@ -898,7 +898,7 @@ export function ImproveSection({
             </label>
 
             <div>
-              <label className="block text-sm font-semibold text-[#121629] mb-1" htmlFor="imp-prompt-comment">
+              <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1" htmlFor="imp-prompt-comment">
                 Exigencia o comentario para el Prompt Maestro (opcional)
               </label>
               <input
@@ -907,15 +907,15 @@ export function ImproveSection({
                 value={promptComment}
                 onChange={(e) => setPromptComment(e.target.value)}
                 placeholder="Ej. Haz que se sienta menos genérico, mejora la retención y busca referentes actuales..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E6F0] text-sm text-[#121629]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B]"
               />
-              <p className="text-[11px] text-[#475069] mt-1">
+              <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF] mt-1">
                 Aunque tu petición sea breve o vaga, los subagentes la subanalizarán, buscarán mejoras en línea y la integrarán en un solo prompt copiable.
               </p>
             </div>
 
             {scanError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-800 dark:text-rose-200">
                 {scanError}
               </div>
             )}
@@ -923,7 +923,7 @@ export function ImproveSection({
             <button
               type="submit"
               disabled={scanning}
-              className="w-full py-3.5 px-6 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 px-6 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <Wrench className={`w-4 h-4 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? 'Investigando y escaneando con 6 subagentes...' : 'Escanear, investigar en web y mejorar'}
@@ -931,17 +931,17 @@ export function ImproveSection({
           </form>
 
           {/* Subagent Pipeline Panel */}
-          <div className="lg:col-span-5 bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 space-y-4">
+          <div className="lg:col-span-5 bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-2xl p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-lg font-bold text-[#121629]">
+              <h3 className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                 Escuadrón de subagentes
               </h3>
-              <span className="text-xs font-semibold text-[#2541B2]">
+              <span className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF]">
                 {scanning ? 'Análisis activo' : 'En espera'}
               </span>
             </div>
 
-            <div className="divide-y divide-[#E2E6F0]">
+            <div className="divide-y divide-[#E2E6F0] dark:divide-[#283354]">
               {PIPELINE_STEPS.map((step, idx) => {
                 const liveReport = currentAudit?.subAgents.find(
                   (s) => s.agentName === step.name
@@ -950,16 +950,16 @@ export function ImproveSection({
                 return (
                   <div key={step.name} className="py-2.5 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#121629]">{step.name}</p>
-                      <p className="text-xs text-[#475069]">{step.role}</p>
+                      <p className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB]">{step.name}</p>
+                      <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">{step.role}</p>
                     </div>
                     <span
                       className={`font-mono-tabular text-xs shrink-0 pt-0.5 ${
                         isRunningThis
-                          ? 'text-[#E84E3C] font-bold'
+                          ? 'text-[#E84E3C] dark:text-[#FF7868] font-bold'
                           : liveReport
-                            ? 'text-[#0F8B7D] font-semibold'
-                            : 'text-[#475069]'
+                            ? 'text-[#0F8B7D] dark:text-[#3FD4C2] font-semibold'
+                            : 'text-[#475069] dark:text-[#A8B3CF]'
                       }`}
                     >
                       {isRunningThis
@@ -976,15 +976,15 @@ export function ImproveSection({
             </div>
 
             {audits.length > 0 && (
-              <div className="pt-3 border-t border-[#E2E6F0]">
-                <label className="block text-xs font-semibold text-[#475069] mb-1.5" htmlFor="audit-history-select">
+              <div className="pt-3 border-t border-[#E2E6F0] dark:border-[#283354]">
+                <label className="block text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-1.5" htmlFor="audit-history-select">
                   Historial guardado ({audits.length})
                 </label>
                 <select
                   id="audit-history-select"
                   value={currentAudit?.id ?? ''}
                   onChange={(e) => setSelectedAuditId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E2E6F0] text-xs font-semibold text-[#121629]"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-xs font-semibold text-[#121629] dark:text-[#EFF3FB]"
                 >
                   {audits.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -999,9 +999,9 @@ export function ImproveSection({
 
         {/* Active Audit Result View */}
         {currentAudit && (
-          <div className="space-y-8 pt-6 border-t border-[#E2E6F0]">
+          <div className="space-y-8 pt-6 border-t border-[#E2E6F0] dark:border-[#242E4A]">
             {/* Detection + Progress Summary Strip */}
-            <div className="bg-[#121629] text-white rounded-2xl p-6 sm:p-7 flex flex-col gap-5">
+            <div className="bg-[#121629] dark:bg-[#1E2744] dark:border dark:border-[#34436D] text-white rounded-2xl p-6 sm:p-7 flex flex-col gap-5">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
@@ -1064,20 +1064,20 @@ export function ImproveSection({
             </div>
 
             {applyError && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+              <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-sm text-rose-800 dark:text-rose-200">
                 {applyError}
               </div>
             )}
 
             {/* Complete Remediation Feedback & Download Card */}
             {currentAudit.remediation && (
-              <div className="bg-[#EEF7F5] border border-[#0F8B7D]/40 rounded-2xl p-6 space-y-5">
+              <div className="bg-[#EEF7F5] dark:bg-[#102A29] border border-[#0F8B7D]/40 dark:border-[#267A70]/50 rounded-2xl p-6 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold text-[#0F8B7D]">
+                    <p className="text-xs font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                       Correcciones aplicadas y empaquetadas
                     </p>
-                    <h4 className="font-display text-xl font-bold text-[#121629]">
+                    <h4 className="font-display text-xl font-bold text-[#121629] dark:text-[#EFF3FB]">
                       Resumen completo de cambios aplicados
                     </h4>
                   </div>
@@ -1086,7 +1086,7 @@ export function ImproveSection({
                     <a
                       href={currentAudit.remediation.downloadUrl}
                       download={currentAudit.remediation.downloadFileName}
-                      className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
+                      className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
                     >
                       <Download className="w-4 h-4" />
                       Descargar .zip corregido
@@ -1095,16 +1095,16 @@ export function ImproveSection({
                       <a
                         href={currentAudit.remediation.rawDownloadUrl}
                         download={currentAudit.remediation.rawDownloadFileName}
-                        className="px-4 py-2.5 bg-white border border-[#0F8B7D]/40 hover:bg-[#F6F7FB] text-[#121629] text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
+                        className="px-4 py-2.5 bg-white dark:bg-[#13192B] border border-[#0F8B7D]/40 dark:border-[#267A70]/60 hover:bg-[#F6F7FB] dark:hover:bg-[#1B233A] text-[#121629] dark:text-[#EFF3FB] text-xs sm:text-sm font-semibold rounded-xl inline-flex items-center gap-2 whitespace-nowrap"
                       >
-                        <Download className="w-4 h-4 text-[#0F8B7D]" />
+                        <Download className="w-4 h-4 text-[#0F8B7D] dark:text-[#3FD4C2]" />
                         Descargar archivo suelto
                       </a>
                     )}
                   </div>
                 </div>
 
-                <p className="text-sm text-[#121629] leading-relaxed bg-white p-4 rounded-xl border border-[#0F8B7D]/20">
+                <p className="text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed bg-white dark:bg-[#13192B] p-4 rounded-xl border border-[#0F8B7D]/20 dark:border-[#267A70]/40">
                   {currentAudit.remediation.appliedSummary}
                 </p>
 
@@ -1113,16 +1113,16 @@ export function ImproveSection({
                     {currentAudit.remediation.appliedChanges.map((ch, idx) => (
                       <div
                         key={`${ch.filePath}-${idx}`}
-                        className="p-4 rounded-xl bg-white border border-[#E2E6F0] space-y-1.5"
+                        className="p-4 rounded-xl bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] space-y-1.5"
                       >
-                        <p className="font-mono-tabular text-xs font-bold text-[#2541B2] truncate">
+                        <p className="font-mono-tabular text-xs font-bold text-[#2541B2] dark:text-[#849DFF] truncate">
                           {ch.filePath}
                         </p>
-                        <p className="text-xs sm:text-sm text-[#121629] leading-relaxed">
+                        <p className="text-xs sm:text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
                           {ch.summaryOfChanges}
                         </p>
                         {ch.fixedIssues.length > 0 && (
-                          <p className="text-xs text-[#0F8B7D]">
+                          <p className="text-xs text-[#0F8B7D] dark:text-[#3FD4C2]">
                             Atendido: {ch.fixedIssues.join(' · ')}
                           </p>
                         )}
@@ -1137,20 +1137,20 @@ export function ImproveSection({
             {/* NEW: Original vs Improved Comparison + Web Research + Custom Merge */}
             {/* ================================================================= */}
             {activeVersion && (
-              <div className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 sm:p-8 space-y-7">
+              <div className="bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-2xl p-6 sm:p-8 space-y-7">
                 {/* Header + Version Switcher */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold text-[#2541B2] inline-flex items-center gap-1.5">
+                    <p className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] inline-flex items-center gap-1.5">
                       <GitCompare className="w-4 h-4" />
                       Comparativa no destructiva · Tu idea original permanece intacta
                     </p>
-                    <h4 className="font-display text-2xl font-extrabold text-[#121629]">
+                    <h4 className="font-display text-2xl font-extrabold text-[#121629] dark:text-[#EFF3FB]">
                       Idea Original vs. Propuesta Mejorada
                     </h4>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white border border-[#E2E6F0] rounded-xl w-fit">
+                  <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl w-fit">
                     {resolvedVersions.map((ver) => (
                       <button
                         key={ver.versionNumber}
@@ -1158,8 +1158,8 @@ export function ImproveSection({
                         onClick={() => setActiveVersionNum(ver.versionNumber)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           ver.versionNumber === activeVersion.versionNumber
-                            ? 'bg-[#121629] text-white'
-                            : 'text-[#475069] hover:text-[#121629]'
+                            ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                            : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-[#EFF3FB]'
                         }`}
                       >
                         v{ver.versionNumber} · {ver.presetLabel}
@@ -1171,31 +1171,31 @@ export function ImproveSection({
                 {/* Side-by-Side Original vs Improved Overview */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {/* Original Intact Column */}
-                  <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-2xl p-5 flex flex-col justify-between gap-4">
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#475069]">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#475069] dark:text-[#A8B3CF]">
                           Idea Original (Intacta)
                         </span>
-                        <span className="text-[11px] font-semibold text-[#0F8B7D]">
+                        <span className="text-[11px] font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                           Base protegida
                         </span>
                       </div>
-                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                      <h5 className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                         {currentAudit.originalIdeaSnapshot?.title || currentAudit.title}
                       </h5>
-                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#323A52] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl p-4 leading-relaxed max-h-56 overflow-y-auto">
+                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#323A52] dark:text-[#CBD4EA] bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl p-4 leading-relaxed max-h-56 overflow-y-auto">
                         {originalRawText}
                       </pre>
                     </div>
 
                     {currentAudit.originalIdeaSnapshot?.weakPoints &&
                       currentAudit.originalIdeaSnapshot.weakPoints.length > 0 && (
-                        <div className="pt-3 border-t border-[#E2E6F0]">
-                          <p className="text-xs font-semibold text-[#E84E3C] mb-1.5">
+                        <div className="pt-3 border-t border-[#E2E6F0] dark:border-[#283354]">
+                          <p className="text-xs font-semibold text-[#E84E3C] dark:text-[#FF7868] mb-1.5">
                             Puntos a reforzar detectados en el original:
                           </p>
-                          <ul className="space-y-1 text-xs text-[#475069]">
+                          <ul className="space-y-1 text-xs text-[#475069] dark:text-[#A8B3CF]">
                             {currentAudit.originalIdeaSnapshot.weakPoints.map((wp, i) => (
                               <li key={i}>• {wp}</li>
                             ))}
@@ -1205,10 +1205,10 @@ export function ImproveSection({
                   </div>
 
                   {/* Improved Proposal Column */}
-                  <div className="bg-white border-2 border-[#2541B2]/35 rounded-2xl p-5 flex flex-col justify-between gap-4">
+                  <div className="bg-white dark:bg-[#13192B] border-2 border-[#2541B2]/35 dark:border-[#5D7DF2]/60 rounded-2xl p-5 flex flex-col justify-between gap-4">
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#2541B2]">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#2541B2] dark:text-[#849DFF]">
                           Versión Mejorada v{activeVersion.versionNumber} · {activeVersion.presetLabel}
                         </span>
                         <button
@@ -1219,7 +1219,7 @@ export function ImproveSection({
                               `improved-v${activeVersion.versionNumber}`
                             )
                           }
-                          className="px-2.5 py-1 bg-[#121629] hover:bg-[#1E2440] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-1 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
                         >
                           {copiedId === `improved-v${activeVersion.versionNumber}` ? (
                             <>
@@ -1234,13 +1234,13 @@ export function ImproveSection({
                           )}
                         </button>
                       </div>
-                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                      <h5 className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                         {activeVersion.headline}
                       </h5>
-                      <p className="text-xs sm:text-sm font-medium text-[#121629] bg-[#EEF2FF] border border-[#DCE3FA] rounded-xl p-3 leading-relaxed">
+                      <p className="text-xs sm:text-sm font-medium text-[#121629] dark:text-[#EFF3FB] bg-[#EEF2FF] dark:bg-[#1B264B] border border-[#DCE3FA] dark:border-[#324584] rounded-xl p-3 leading-relaxed">
                         {activeVersion.elevatedConcept}
                       </p>
-                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl p-4 leading-relaxed max-h-48 overflow-y-auto">
+                      <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] dark:text-[#EFF3FB] bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl p-4 leading-relaxed max-h-48 overflow-y-auto">
                         {activeVersion.improvedFullText}
                       </pre>
                     </div>
@@ -1248,14 +1248,14 @@ export function ImproveSection({
                 </div>
 
                 {/* What Web Research Contributed */}
-                <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 space-y-3">
+                <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-2xl p-5 space-y-3">
                   <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#0F8B7D]" />
-                    <h5 className="font-display text-base font-bold text-[#121629]">
+                    <Globe className="w-4 h-4 text-[#0F8B7D] dark:text-[#3FD4C2]" />
+                    <h5 className="font-display text-base font-bold text-[#121629] dark:text-[#EFF3FB]">
                       Qué aportó la investigación web a esta mejora
                     </h5>
                   </div>
-                  <p className="text-sm text-[#323A52] leading-relaxed">
+                  <p className="text-sm text-[#323A52] dark:text-[#CBD4EA] leading-relaxed">
                     {activeVersion.webResearchSummary}
                   </p>
                   {activeVersion.webInsights.length > 0 && (
@@ -1263,9 +1263,9 @@ export function ImproveSection({
                       {activeVersion.webInsights.map((insight, idx) => (
                         <li
                           key={idx}
-                          className="p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-xs text-[#121629] leading-relaxed"
+                          className="p-3 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] text-xs text-[#121629] dark:text-[#EFF3FB] leading-relaxed"
                         >
-                          <span className="font-mono-tabular font-bold text-[#0F8B7D] mr-1.5">
+                          <span className="font-mono-tabular font-bold text-[#0F8B7D] dark:text-[#3FD4C2] mr-1.5">
                             0{idx + 1}.
                           </span>
                           {insight}
@@ -1274,14 +1274,14 @@ export function ImproveSection({
                     </ul>
                   )}
                   {activeVersion.webSources && activeVersion.webSources.length > 0 && (
-                    <div className="pt-2 border-t border-[#EEF1F8] flex flex-wrap gap-3">
+                    <div className="pt-2 border-t border-[#EEF1F8] dark:border-[#242E4A] flex flex-wrap gap-3">
                       {activeVersion.webSources.map((src) => (
                         <a
                           key={src.uri}
                           href={src.uri}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline"
                         >
                           <ExternalLink className="w-3 h-3" />
                           <span className="truncate max-w-[260px]">{src.title}</span>
@@ -1295,10 +1295,10 @@ export function ImproveSection({
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <h5 className="font-display text-lg font-bold text-[#121629]">
+                      <h5 className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                         Cambios detallados — marca cuáles quieres conservar
                       </h5>
-                      <p className="text-xs text-[#475069]">
+                      <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                         Selecciona solo las mejoras que encajen contigo para armar una versión personalizada sin modificar tu original.
                       </p>
                     </div>
@@ -1306,15 +1306,15 @@ export function ImproveSection({
                       <button
                         type="button"
                         onClick={() => setSelectedChangeIds(activeVersion.changes.map((c) => c.id))}
-                        className="text-[#2541B2] hover:underline cursor-pointer"
+                        className="text-[#2541B2] dark:text-[#849DFF] hover:underline cursor-pointer"
                       >
                         Marcar todos
                       </button>
-                      <span className="text-[#CBD2E6]">·</span>
+                      <span className="text-[#CBD2E6] dark:text-[#3A4668]">·</span>
                       <button
                         type="button"
                         onClick={() => setSelectedChangeIds([])}
-                        className="text-[#475069] hover:text-[#121629] cursor-pointer"
+                        className="text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-[#EFF3FB] cursor-pointer"
                       >
                         Desmarcar
                       </button>
@@ -1327,52 +1327,54 @@ export function ImproveSection({
                       return (
                         <div
                           key={ch.id}
-                          className={`rounded-2xl border p-4 sm:p-5 transition-colors bg-white ${
-                            isChecked ? 'border-[#2541B2]' : 'border-[#E2E6F0] opacity-85'
+                          className={`rounded-2xl border p-4 sm:p-5 transition-colors bg-white dark:bg-[#13192B] ${
+                            isChecked
+                              ? 'border-[#2541B2] dark:border-[#5D7DF2]'
+                              : 'border-[#E2E6F0] dark:border-[#2A3554] opacity-85'
                           }`}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-                            <span className="font-display text-base font-bold text-[#121629]">
+                            <span className="font-display text-base font-bold text-[#121629] dark:text-[#EFF3FB]">
                               {ch.area}
                             </span>
-                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#121629] cursor-pointer select-none">
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#121629] dark:text-[#EFF3FB] cursor-pointer select-none">
                               <input
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => toggleSelectedChange(ch.id)}
-                                className="w-4 h-4 rounded border-[#CBD2E6] text-[#2541B2] focus:ring-[#2541B2]"
+                                className="w-4 h-4 rounded border-[#CBD2E6] dark:border-[#3A4668] text-[#2541B2] focus:ring-[#2541B2]"
                               />
                               Conservar este cambio
                             </label>
                           </div>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-                            <div className="p-3 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0]">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#475069] mb-1">
+                            <div className="p-3 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354]">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#475069] dark:text-[#A8B3CF] mb-1">
                                 Antes (Original)
                               </p>
-                              <p className="text-xs sm:text-sm text-[#323A52] leading-relaxed">
+                              <p className="text-xs sm:text-sm text-[#323A52] dark:text-[#CBD4EA] leading-relaxed">
                                 {ch.beforeText}
                               </p>
                             </div>
-                            <div className="p-3 rounded-xl bg-[#EEF7F5]/60 border border-[#0F8B7D]/30">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F8B7D] mb-1 flex items-center gap-1">
+                            <div className="p-3 rounded-xl bg-[#EEF7F5]/60 dark:bg-[#102A29] border border-[#0F8B7D]/30 dark:border-[#267A70]/50">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0F8B7D] dark:text-[#3FD4C2] mb-1 flex items-center gap-1">
                                 Después (Propuesta)
                                 <ArrowRight className="w-3 h-3" />
                               </p>
-                              <p className="text-xs sm:text-sm text-[#121629] font-medium leading-relaxed">
+                              <p className="text-xs sm:text-sm text-[#121629] dark:text-[#EFF3FB] font-medium leading-relaxed">
                                 {ch.afterText}
                               </p>
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[#475069]">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[#475069] dark:text-[#A8B3CF]">
                             <p>
-                              <span className="font-semibold text-[#121629]">Por qué mejora: </span>
+                              <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">Por qué mejora: </span>
                               {ch.changeReason}
                             </p>
                             <p>
-                              <span className="font-semibold text-[#0F8B7D]">Aporte web: </span>
+                              <span className="font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">Aporte web: </span>
                               {ch.webContribution}
                             </p>
                           </div>
@@ -1383,14 +1385,14 @@ export function ImproveSection({
                 </div>
 
                 {/* Custom Version Builder (Non-destructive) */}
-                <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 space-y-4">
+                <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-2xl p-5 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <h5 className="font-display text-base font-bold text-[#121629] inline-flex items-center gap-2">
-                        <SlidersHorizontal className="w-4 h-4 text-[#E84E3C]" />
+                      <h5 className="font-display text-base font-bold text-[#121629] dark:text-[#EFF3FB] inline-flex items-center gap-2">
+                        <SlidersHorizontal className="w-4 h-4 text-[#E84E3C] dark:text-[#FF7868]" />
                         Crear versión personalizada con los cambios elegidos
                       </h5>
-                      <p className="text-xs text-[#475069] mt-0.5">
+                      <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-0.5">
                         Combina únicamente los {selectedChangeIds.length} cambios marcados sobre tu idea original (sin sobrescribirla).
                       </p>
                     </div>
@@ -1402,57 +1404,57 @@ export function ImproveSection({
                       value={customVersionName}
                       onChange={(e) => setCustomVersionName(e.target.value)}
                       placeholder="Nombre de esta mezcla (ej. Versión híbrida ligera)"
-                      className="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                      className="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B]"
                     />
                     <input
                       type="text"
                       value={customVersionNote}
                       onChange={(e) => setCustomVersionNote(e.target.value)}
                       placeholder="Nota propia opcional (ej. mantener humor intacto)"
-                      className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                      className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B]"
                     />
                     <button
                       type="button"
                       onClick={handleCreateCustomVersion}
                       disabled={creatingCustomVersion}
-                      className="sm:col-span-3 px-4 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                      className="sm:col-span-3 px-4 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {creatingCustomVersion ? 'Sintetizando...' : 'Crear versión personalizada'}
                     </button>
                   </div>
 
                   {customVersionError && (
-                    <p className="text-xs text-rose-700">{customVersionError}</p>
+                    <p className="text-xs text-rose-700 dark:text-rose-300">{customVersionError}</p>
                   )}
 
                   {customVersionsList.length > 0 && (
-                    <div className="pt-4 border-t border-[#E2E6F0] space-y-3">
-                      <p className="text-xs font-semibold text-[#475069]">
+                    <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#283354] space-y-3">
+                      <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF]">
                         Versiones personalizadas guardadas ({customVersionsList.length})
                       </p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {customVersionsList.map((cv) => (
                           <div
                             key={cv.id}
-                            className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2.5"
+                            className="p-4 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-2.5"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div>
-                                <p className="font-display text-sm font-bold text-[#121629]">
+                                <p className="font-display text-sm font-bold text-[#121629] dark:text-[#EFF3FB]">
                                   {cv.name}
                                 </p>
-                                <p className="text-[11px] text-[#475069]">
+                                <p className="text-[11px] text-[#475069] dark:text-[#A8B3CF]">
                                   Basada en original + {cv.selectedChangeIds.length} mejoras de v{cv.sourceVersionNumber}
                                 </p>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => handleCopyText(cv.synthesizedText, `cv-${cv.id}`)}
-                                className="px-2.5 py-1 bg-white border border-[#E2E6F0] hover:bg-[#EEF1F8] text-[#121629] text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] hover:bg-[#EEF1F8] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB] text-xs font-semibold rounded-lg inline-flex items-center gap-1 cursor-pointer"
                               >
                                 {copiedId === `cv-${cv.id}` ? (
                                   <>
-                                    <Check className="w-3 h-3 text-[#0F8B7D]" />
+                                    <Check className="w-3 h-3 text-[#0F8B7D] dark:text-[#3FD4C2]" />
                                     Copiado
                                   </>
                                 ) : (
@@ -1463,7 +1465,7 @@ export function ImproveSection({
                                 )}
                               </button>
                             </div>
-                            <pre className="whitespace-pre-wrap font-sans text-xs text-[#121629] bg-white border border-[#E2E6F0] rounded-lg p-3 leading-relaxed max-h-44 overflow-y-auto">
+                            <pre className="whitespace-pre-wrap font-sans text-xs text-[#121629] dark:text-[#EFF3FB] bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-lg p-3 leading-relaxed max-h-44 overflow-y-auto">
                               {cv.synthesizedText}
                             </pre>
                           </div>
@@ -1474,7 +1476,7 @@ export function ImproveSection({
                 </div>
 
                 {/* Quick Iterative Reformulation Bar */}
-                <div className="bg-[#121629] text-white rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="bg-[#121629] dark:bg-[#1E2744] dark:border dark:border-[#34436D] text-white rounded-2xl p-5 sm:p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <h5 className="font-display text-lg font-bold inline-flex items-center gap-2">
@@ -1537,24 +1539,24 @@ export function ImproveSection({
 
             {/* Feedback + Expanded Deep Master Prompt with Comment Sub-Analysis & Live Search */}
             <div className="space-y-6">
-              <div className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 space-y-4">
-                <div className="flex items-center gap-2 text-[#121629]">
-                  <FileCode2 className="w-5 h-5 text-[#2541B2]" />
+              <div className="bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-2xl p-6 space-y-4">
+                <div className="flex items-center gap-2 text-[#121629] dark:text-[#EFF3FB]">
+                  <FileCode2 className="w-5 h-5 text-[#2541B2] dark:text-[#849DFF]" />
                   <h4 className="font-display text-lg font-bold">Feedback completo del escaneo</h4>
                 </div>
-                <p className="text-sm text-[#121629] leading-relaxed">
+                <p className="text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
                   {currentAudit.overallFeedback}
                 </p>
 
                 {currentAudit.strengths.length > 0 && (
-                  <div className="pt-3 border-t border-[#E2E6F0]">
-                    <p className="text-xs font-semibold text-[#0F8B7D] mb-2">
+                  <div className="pt-3 border-t border-[#E2E6F0] dark:border-[#283354]">
+                    <p className="text-xs font-semibold text-[#0F8B7D] dark:text-[#3FD4C2] mb-2">
                       Puntos fuertes que debes conservar
                     </p>
-                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-[#475069]">
+                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-[#475069] dark:text-[#A8B3CF]">
                       {currentAudit.strengths.map((s, idx) => (
                         <li key={idx} className="flex gap-2">
-                          <span className="text-[#0F8B7D] font-bold">✓</span>
+                          <span className="text-[#0F8B7D] dark:text-[#3FD4C2] font-bold">✓</span>
                           <span>{s}</span>
                         </li>
                       ))}
@@ -1563,24 +1565,24 @@ export function ImproveSection({
                 )}
               </div>
 
-              <div className="bg-[#F6F7FB] border-2 border-[#121629] rounded-2xl p-6 sm:p-7 space-y-5">
+              <div className="bg-[#F6F7FB] dark:bg-[#1A2238] border-2 border-[#121629] dark:border-[#3E528C] rounded-2xl p-6 sm:p-7 space-y-5">
                 {/* Header + Single-Block One-Click Copy */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-5 h-5 text-[#E84E3C]" />
-                      <h4 className="font-display text-xl font-extrabold text-[#121629]">
+                      <ShieldCheck className="w-5 h-5 text-[#E84E3C] dark:text-[#FF7868]" />
+                      <h4 className="font-display text-xl font-extrabold text-[#121629] dark:text-[#EFF3FB]">
                         Prompt Maestro Verificado (1 Solo Bloque Completo)
                       </h4>
                     </div>
-                    <p className="text-xs text-[#475069] mt-1">
+                    <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-1">
                       Integra el subanálisis de tus comentarios, el trabajo directo de cada subagente y mejoras buscadas en línea en un único texto listo para copiar.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopyText(currentAudit.verifiedMasterPrompt, 'master')}
-                    className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {copiedId === 'master' ? (
                       <>
@@ -1599,24 +1601,24 @@ export function ImproveSection({
                 {/* Comment Sub-Analyzer & Online Search Input */}
                 <form
                   onSubmit={handleRefineMasterPrompt}
-                  className="bg-white border border-[#E2E6F0] rounded-2xl p-4 sm:p-5 space-y-3"
+                  className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-2xl p-4 sm:p-5 space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <label
                       htmlFor="refine-master-comment"
-                      className="text-xs sm:text-sm font-bold text-[#121629] inline-flex items-center gap-2"
+                      className="text-xs sm:text-sm font-bold text-[#121629] dark:text-[#EFF3FB] inline-flex items-center gap-2"
                     >
-                      <Search className="w-4 h-4 text-[#2541B2]" />
+                      <Search className="w-4 h-4 text-[#2541B2] dark:text-[#849DFF]" />
                       Agrega un comentario o exigencia para profundizar el Prompt Maestro
                     </label>
                     {currentAudit.promptSubAnalysis && (
-                      <span className="font-mono-tabular text-[11px] font-semibold text-[#0F8B7D]">
+                      <span className="font-mono-tabular text-[11px] font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                         Iteración #{currentAudit.promptSubAnalysis.iterationCount}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#475069]">
+                  <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                     Incluso si escribes algo breve o vago (ej. «quiero que enganche más», «corrige fallos raros» o «hazlo más bonito y rápido»), nuestros subagentes lo subanalizarán, buscarán mejoras vigentes en internet y reescribirán el prompt completo arriba.
                   </p>
 
@@ -1627,12 +1629,12 @@ export function ImproveSection({
                       value={promptRefineComment}
                       onChange={(e) => setPromptRefineComment(e.target.value)}
                       placeholder="Escribe tu comentario o exigencia específica o vaga aquí..."
-                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629] focus:outline-none focus:ring-2 focus:ring-[#2541B2]"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#7B849E] dark:placeholder:text-[#6B789B] focus:outline-none focus:ring-2 focus:ring-[#2541B2]"
                     />
                     <button
                       type="submit"
                       disabled={refiningPrompt}
-                      className="px-5 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-5 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Send className={`w-4 h-4 ${refiningPrompt ? 'animate-pulse' : ''}`} />
                       {refiningPrompt
@@ -1642,26 +1644,26 @@ export function ImproveSection({
                   </div>
 
                   {refinePromptError && (
-                    <p className="text-xs text-rose-700 font-medium">{refinePromptError}</p>
+                    <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">{refinePromptError}</p>
                   )}
                 </form>
 
                 {/* Sub-Analysis & Specialist Subagent Work Breakdown */}
                 {currentAudit.promptSubAnalysis && (
-                  <div className="bg-white border border-[#E2E6F0] rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] rounded-2xl p-4 sm:p-5 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <h5 className="font-display text-sm sm:text-base font-bold text-[#121629]">
+                        <h5 className="font-display text-sm sm:text-base font-bold text-[#121629] dark:text-[#EFF3FB]">
                           Subanálisis, búsqueda en línea y aporte verificado de subagentes
                         </h5>
-                        <p className="text-xs text-[#475069]">
+                        <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                           Todo este desglose ya quedó compilado dentro del Prompt Maestro de abajo.
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowSubAnalysisDetails((v) => !v)}
-                        className="text-xs font-semibold text-[#2541B2] hover:underline cursor-pointer shrink-0"
+                        className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline cursor-pointer shrink-0"
                       >
                         {showSubAnalysisDetails ? 'Ocultar desglose' : 'Ver desglose'}
                       </button>
@@ -1675,20 +1677,20 @@ export function ImproveSection({
 
                 {/* Unified Single-Text Prompt Display */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#475069]">
-                    <span className="font-semibold text-[#121629]">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#475069] dark:text-[#A8B3CF]">
+                    <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">
                       Texto único completo (secciones [1] a [6] listas para pegar en cualquier IA)
                     </span>
                     <span className="font-mono-tabular">
                       {currentAudit.verifiedMasterPrompt.length} caracteres
                     </span>
                   </div>
-                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] bg-white border border-[#E2E6F0] rounded-xl p-4 sm:p-5 leading-relaxed max-h-[26rem] overflow-y-auto">
+                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] dark:text-[#EFF3FB] bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl p-4 sm:p-5 leading-relaxed max-h-[26rem] overflow-y-auto">
                     {currentAudit.verifiedMasterPrompt}
                   </pre>
                 </div>
 
-                <p className="text-xs text-[#475069]">
+                <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                   {currentAudit.promptVerificationNotes}
                 </p>
               </div>
@@ -1698,15 +1700,15 @@ export function ImproveSection({
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h4 className="font-display text-xl font-bold text-[#121629]">
+                  <h4 className="font-display text-xl font-bold text-[#121629] dark:text-[#EFF3FB]">
                     Hallazgos y mejoras detectadas ({currentAudit.findings.length})
                   </h4>
-                  <p className="text-xs text-[#475069] mt-0.5">
+                  <p className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-0.5">
                     Cambia el estado de cada hallazgo para dar seguimiento continuo a tu proyecto.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1F3F9] rounded-xl w-fit">
+                <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1F3F9] dark:bg-[#1B233A] rounded-xl w-fit">
                   {(
                     [
                       { value: 'all', label: 'Todos' },
@@ -1721,8 +1723,8 @@ export function ImproveSection({
                       onClick={() => setStatusFilter(tab.value)}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                         statusFilter === tab.value
-                          ? 'bg-white text-[#121629] shadow-2xs'
-                          : 'text-[#475069] hover:text-[#121629]'
+                          ? 'bg-white dark:bg-[#2541B2] text-[#121629] dark:text-white shadow-2xs'
+                          : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-[#EFF3FB]'
                       }`}
                     >
                       {tab.label}
@@ -1741,22 +1743,22 @@ export function ImproveSection({
                       key={finding.id}
                       className={`rounded-2xl border p-5 sm:p-6 transition-colors ${
                         finding.status === 'resuelto'
-                          ? 'bg-[#F6F7FB]/70 border-[#DCE5E2]'
-                          : 'bg-white border-[#E2E6F0]'
+                          ? 'bg-[#F6F7FB]/70 dark:bg-[#141D30] border-[#DCE5E2] dark:border-[#244743]'
+                          : 'bg-white dark:bg-[#13192B] border-[#E2E6F0] dark:border-[#2A3554]'
                       }`}
                     >
                       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div className="space-y-2 flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069]">
-                            <span className="font-semibold text-[#2541B2]">{finding.agentName}</span>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] dark:text-[#A8B3CF]">
+                            <span className="font-semibold text-[#2541B2] dark:text-[#849DFF]">{finding.agentName}</span>
                             <span aria-hidden="true">·</span>
                             <span>{CATEGORY_LABELS[finding.category] || finding.category}</span>
                             <span aria-hidden="true">·</span>
                             <span
                               className={
                                 finding.severity === 'alta'
-                                  ? 'font-semibold text-[#E84E3C]'
-                                  : 'text-[#475069]'
+                                  ? 'font-semibold text-[#E84E3C] dark:text-[#FF7868]'
+                                  : 'text-[#475069] dark:text-[#A8B3CF]'
                               }
                             >
                               {SEVERITY_LABELS[finding.severity] || finding.severity}
@@ -1766,15 +1768,15 @@ export function ImproveSection({
                           <h5
                             className={`font-display text-lg font-bold ${
                               finding.status === 'resuelto'
-                                ? 'text-[#475069] line-through'
-                                : 'text-[#121629]'
+                                ? 'text-[#475069] dark:text-[#8E9AB9] line-through'
+                                : 'text-[#121629] dark:text-[#EFF3FB]'
                             }`}
                           >
                             {finding.title}
                           </h5>
 
-                          <p className="text-sm text-[#475069] leading-relaxed">{finding.summary}</p>
-                          <p className="text-sm font-medium text-[#121629] bg-[#F6F7FB] px-3.5 py-2.5 rounded-xl border border-[#E2E6F0]">
+                          <p className="text-sm text-[#475069] dark:text-[#A8B3CF] leading-relaxed">{finding.summary}</p>
+                          <p className="text-sm font-medium text-[#121629] dark:text-[#EFF3FB] bg-[#F6F7FB] dark:bg-[#1A2238] px-3.5 py-2.5 rounded-xl border border-[#E2E6F0] dark:border-[#283354]">
                             Acción recomendada: {finding.recommendation}
                           </p>
                         </div>
@@ -1782,7 +1784,7 @@ export function ImproveSection({
                         {/* Persistent Status Segmented Control + AI Detail Action */}
                         <div className="flex flex-col items-stretch sm:items-end gap-2.5 shrink-0">
                           <div
-                            className="inline-grid grid-cols-3 gap-1 p-1 bg-[#F1F3F9] rounded-xl"
+                            className="inline-grid grid-cols-3 gap-1 p-1 bg-[#F1F3F9] dark:bg-[#1B233A] rounded-xl"
                             role="group"
                             aria-label={`Estado de ${finding.title}`}
                           >
@@ -1801,8 +1803,8 @@ export function ImproveSection({
                                         ? 'bg-[#0F8B7D] text-white'
                                         : opt.value === 'en_curso'
                                           ? 'bg-[#2541B2] text-white'
-                                          : 'bg-[#121629] text-white'
-                                      : 'text-[#475069] hover:text-[#121629]'
+                                          : 'bg-[#121629] dark:bg-[#32406A] text-white'
+                                      : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-[#EFF3FB]'
                                   }`}
                                 >
                                   {opt.label}
@@ -1815,9 +1817,9 @@ export function ImproveSection({
                             type="button"
                             onClick={() => handleRequestDeepDive(currentAudit, finding)}
                             disabled={isLoadingThis}
-                            className="px-3.5 py-2 text-xs font-semibold text-[#121629] bg-[#F1F3F9] hover:bg-[#E5E9F4] border border-[#E2E6F0] rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="px-3.5 py-2 text-xs font-semibold text-[#121629] dark:text-[#EFF3FB] bg-[#F1F3F9] dark:bg-[#1B233A] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] border border-[#E2E6F0] dark:border-[#2A3554] rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-[#E84E3C]" />
+                            <Sparkles className="w-3.5 h-3.5 text-[#E84E3C] dark:text-[#FF7868]" />
                             {isLoadingThis
                               ? 'Generando explicación...'
                               : finding.deepDive
@@ -1831,24 +1833,24 @@ export function ImproveSection({
 
                       {/* Deep-Dive Expansion */}
                       {finding.deepDive && isDeepDiveOpen && (
-                        <div className="mt-4 pt-4 border-t border-[#E2E6F0] grid grid-cols-1 lg:grid-cols-12 gap-4">
+                        <div className="mt-4 pt-4 border-t border-[#E2E6F0] dark:border-[#283354] grid grid-cols-1 lg:grid-cols-12 gap-4">
                           <div className="lg:col-span-6 space-y-2.5">
-                            <p className="text-xs font-semibold text-[#2541B2]">
+                            <p className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF]">
                               Explicación detallada y pasos de implementación
                             </p>
-                            <p className="text-sm text-[#121629] leading-relaxed">
+                            <p className="text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
                               {finding.deepDive.detailedExplanation}
                             </p>
-                            <ol className="space-y-1.5 text-xs sm:text-sm text-[#475069] list-decimal list-inside">
+                            <ol className="space-y-1.5 text-xs sm:text-sm text-[#475069] dark:text-[#A8B3CF] list-decimal list-inside">
                               {finding.deepDive.implementationSteps.map((st, idx) => (
                                 <li key={idx}>{st}</li>
                               ))}
                             </ol>
                           </div>
 
-                          <div className="lg:col-span-6 bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl p-4 space-y-2.5">
+                          <div className="lg:col-span-6 bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-xl p-4 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-[#121629]">
+                              <span className="text-xs font-semibold text-[#121629] dark:text-[#EFF3FB]">
                                 Prompt específico para este hallazgo
                               </span>
                               <button
@@ -1859,7 +1861,7 @@ export function ImproveSection({
                                     `finding-${finding.id}`
                                   )
                                 }
-                                className="px-2.5 py-1 bg-[#121629] hover:bg-[#1E2440] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-2.5 py-1 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 {copiedId === `finding-${finding.id}` ? (
                                   <>
@@ -1874,7 +1876,7 @@ export function ImproveSection({
                                 )}
                               </button>
                             </div>
-                            <pre className="whitespace-pre-wrap font-sans text-xs text-[#121629] bg-white border border-[#E2E6F0] rounded-lg p-3 leading-relaxed">
+                            <pre className="whitespace-pre-wrap font-sans text-xs text-[#121629] dark:text-[#EFF3FB] bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] rounded-lg p-3 leading-relaxed">
                               {finding.deepDive.implementationPrompt}
                             </pre>
                           </div>
@@ -1894,27 +1896,27 @@ export function ImproveSection({
 
 function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
   return (
-    <div className="space-y-4 pt-3 border-t border-[#E2E6F0]">
+    <div className="space-y-4 pt-3 border-t border-[#E2E6F0] dark:border-[#283354]">
       {/* Detected Intent from User Comment */}
-      <div className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-1">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-[#2541B2]">
+      <div className="p-3.5 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-1">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#2541B2] dark:text-[#849DFF]">
           Subanálisis de tu exigencia: «{analysis.originalComment}»
         </p>
-        <p className="text-xs sm:text-sm text-[#121629] font-medium leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#121629] dark:text-[#EFF3FB] font-medium leading-relaxed">
           {analysis.detectedIntent}
         </p>
       </div>
 
       {/* Resolved Ambiguities + Unpacked Specs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
-          <p className="text-xs font-bold text-[#121629]">
+        <div className="p-4 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-2">
+          <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
             Ambigüedades aclaradas y decisiones fijadas
           </p>
-          <ul className="space-y-1.5 text-xs text-[#323A52] leading-relaxed">
+          <ul className="space-y-1.5 text-xs text-[#323A52] dark:text-[#CBD4EA] leading-relaxed">
             {analysis.resolvedAmbiguities.map((item, idx) => (
               <li key={idx} className="flex gap-2">
-                <span className="font-mono-tabular font-bold text-[#E84E3C]">
+                <span className="font-mono-tabular font-bold text-[#E84E3C] dark:text-[#FF7868]">
                   0{idx + 1}.
                 </span>
                 <span>{item}</span>
@@ -1923,14 +1925,14 @@ function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
           </ul>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
-          <p className="text-xs font-bold text-[#121629]">
+        <div className="p-4 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-2">
+          <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
             Sub-requisitos 100% específicos extraídos
           </p>
-          <ul className="space-y-1.5 text-xs text-[#323A52] leading-relaxed">
+          <ul className="space-y-1.5 text-xs text-[#323A52] dark:text-[#CBD4EA] leading-relaxed">
             {analysis.unpackedSpecifications.map((spec, idx) => (
               <li key={idx} className="flex gap-2">
-                <span className="font-bold text-[#0F8B7D]">✓</span>
+                <span className="font-bold text-[#0F8B7D] dark:text-[#3FD4C2]">✓</span>
                 <span>{spec}</span>
               </li>
             ))}
@@ -1941,21 +1943,21 @@ function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
       {/* Subagent Contributions inside the Prompt */}
       {analysis.subagentContributions.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-bold text-[#121629]">
+          <p className="text-xs font-bold text-[#121629] dark:text-[#EFF3FB]">
             Trabajo de cada subagente integrado dentro del Prompt Maestro
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {analysis.subagentContributions.map((sub, idx) => (
               <div
                 key={`${sub.agentName}-${idx}`}
-                className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-1.5"
+                className="p-3.5 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#2541B2]">{sub.agentName}</span>
-                  <span className="text-[11px] font-medium text-[#475069]">{sub.focusArea}</span>
+                  <span className="text-xs font-bold text-[#2541B2] dark:text-[#849DFF]">{sub.agentName}</span>
+                  <span className="text-[11px] font-medium text-[#475069] dark:text-[#A8B3CF]">{sub.focusArea}</span>
                 </div>
-                <p className="text-xs text-[#121629] leading-relaxed">{sub.concreteOutput}</p>
-                <p className="text-[11px] text-[#0F8B7D] font-medium">
+                <p className="text-xs text-[#121629] dark:text-[#EFF3FB] leading-relaxed">{sub.concreteOutput}</p>
+                <p className="text-[11px] text-[#0F8B7D] dark:text-[#3FD4C2] font-medium">
                   Impacto verificado: {sub.impactCheck}
                 </p>
               </div>
@@ -1966,25 +1968,25 @@ function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
 
       {/* Online Improvements & Grounding Sources */}
       {analysis.webImprovementFindings.length > 0 && (
-        <div className="p-4 rounded-xl bg-[#EEF7F5]/65 border border-[#0F8B7D]/30 space-y-2.5">
-          <p className="text-xs font-bold text-[#0F8B7D] inline-flex items-center gap-1.5">
+        <div className="p-4 rounded-xl bg-[#EEF7F5]/65 dark:bg-[#102A29] border border-[#0F8B7D]/30 dark:border-[#267A70]/50 space-y-2.5">
+          <p className="text-xs font-bold text-[#0F8B7D] dark:text-[#3FD4C2] inline-flex items-center gap-1.5">
             <Globe className="w-3.5 h-3.5" />
             Mejoras actuales investigadas en línea
           </p>
-          <ul className="space-y-1.5 text-xs text-[#121629] leading-relaxed">
+          <ul className="space-y-1.5 text-xs text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
             {analysis.webImprovementFindings.map((finding, idx) => (
               <li key={idx}>• {finding}</li>
             ))}
           </ul>
           {analysis.webSources.length > 0 && (
-            <div className="pt-2 border-t border-[#0F8B7D]/20 flex flex-wrap gap-3">
+            <div className="pt-2 border-t border-[#0F8B7D]/20 dark:border-[#267A70]/40 flex flex-wrap gap-3">
               {analysis.webSources.map((src) => (
                 <a
                   key={src.uri}
                   href={src.uri}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline"
                 >
                   <ExternalLink className="w-3 h-3" />
                   <span className="truncate max-w-[260px]">{src.title}</span>
@@ -1996,7 +1998,7 @@ function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
       )}
 
       {/* Impact Verification Summary */}
-      <p className="text-xs font-medium text-[#0F8B7D] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl px-3.5 py-2.5">
+      <p className="text-xs font-medium text-[#0F8B7D] dark:text-[#3FD4C2] bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] rounded-xl px-3.5 py-2.5">
         {analysis.impactVerificationReport}
       </p>
     </div>

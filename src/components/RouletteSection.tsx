@@ -209,17 +209,17 @@ export function RouletteSection({
   const slices = rouletteData?.slices ?? [];
 
   return (
-    <section id="ruleta" className="py-12 sm:py-16 border-b border-[#E2E6F0] bg-[#F6F7FB]">
+    <section id="ruleta" className="py-12 sm:py-16 border-b border-[#E2E6F0] dark:border-[#242E4A] bg-[#F6F7FB] dark:bg-[#0B0F1A] transition-colors duration-200">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
           <div>
-            <p className="text-sm font-semibold text-[#2541B2] mb-2">
+            <p className="text-sm font-semibold text-[#2541B2] dark:text-[#849DFF] mb-2">
               Mezcla cruzada por subagentes
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] dark:text-[#EFF3FB] [text-wrap:balance]">
               Ruleta de Combinaciones Únicas
             </h2>
-            <p className="text-base text-[#475069] mt-2 max-w-2xl">
+            <p className="text-base text-[#475069] dark:text-[#A8B3CF] mt-2 max-w-2xl">
               Cada gajo choca disciplinas distintas entre sí —deportes con ficción, política mundial con música y objetos cotidianos— bajo nombres propios del estilo Zaravia.
             </p>
           </div>
@@ -228,7 +228,7 @@ export function RouletteSection({
             type="button"
             onClick={handleGenerateWheel}
             disabled={loading || isSpinning}
-            className="px-5 py-3 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 self-start md:self-auto cursor-pointer whitespace-nowrap shrink-0"
+            className="px-5 py-3 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 self-start md:self-auto cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             {loading
@@ -240,13 +240,13 @@ export function RouletteSection({
         </div>
 
         {/* Profile Calibration Bar */}
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E6F0] mb-8">
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] mb-8">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <h3 className="font-display text-lg font-bold text-[#121629]">
+              <h3 className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                 Calibración según tu perfil
               </h3>
-              <p className="text-sm text-[#475069]">
+              <p className="text-sm text-[#475069] dark:text-[#A8B3CF]">
                 {user
                   ? `Cuenta activa: ${AGE_LABELS[user.ageGroup]} · Oficio: ${user.occupation}`
                   : 'Modo visitante: elige tu rango de edad y oficio temporal, o inicia sesión para guardarlo.'}
@@ -257,7 +257,7 @@ export function RouletteSection({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-4 py-2 text-sm font-semibold bg-[#F1F3F9] border border-[#E2E6F0] rounded-xl hover:bg-[#E5E9F4] text-[#121629] transition-colors cursor-pointer self-start lg:self-auto whitespace-nowrap"
+                className="px-4 py-2 text-sm font-semibold bg-[#F1F3F9] dark:bg-[#1B233A] border border-[#E2E6F0] dark:border-[#2C3757] rounded-xl hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB] transition-colors cursor-pointer self-start lg:self-auto whitespace-nowrap"
               >
                 Ajustar perfil
               </button>
@@ -267,7 +267,7 @@ export function RouletteSection({
                   aria-label="Rango de edad del visitante"
                   value={guestAge}
                   onChange={(e) => setGuestAge(e.target.value as AgeGroup)}
-                  className="px-3 py-2 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="px-3 py-2 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                 >
                   <option value="child">Infantil (&lt;13 años)</option>
                   <option value="teen">Adolescente (13–17 años)</option>
@@ -280,7 +280,7 @@ export function RouletteSection({
                   value={guestOccupation}
                   onChange={(e) => setGuestOccupation(e.target.value)}
                   placeholder="Tu oficio o labor..."
-                  className="px-3 py-2 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629] min-w-[190px]"
+                  className="px-3 py-2 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] min-w-[190px]"
                 />
               </div>
             )}
@@ -288,7 +288,7 @@ export function RouletteSection({
         </div>
 
         {error && (
-          <div className="mb-8 p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+          <div className="mb-8 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-sm text-rose-800 dark:text-rose-200">
             {error}
           </div>
         )}
@@ -296,7 +296,7 @@ export function RouletteSection({
         {/* Main Roulette + Package Split */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Zaravia Compass Wheel Stage */}
-          <div className="lg:col-span-6 flex flex-col items-center bg-white border border-[#E2E6F0] rounded-2xl p-6 sm:p-8">
+          <div className="lg:col-span-6 flex flex-col items-center bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] rounded-2xl p-6 sm:p-8">
             <div className="relative w-full max-w-[400px] aspect-square flex items-center justify-center">
               <div
                 className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-sm"
@@ -357,12 +357,12 @@ export function RouletteSection({
                   <circle cx="200" cy="200" r="6" fill="#E89B26" />
                 </svg>
               ) : (
-                <div className="w-full h-full rounded-full border-2 border-dashed border-[#CBD2E6] bg-[#F6F7FB] flex flex-col items-center justify-center p-8 text-center">
-                  <Compass className="w-12 h-12 text-[#2541B2] mb-3" />
-                  <p className="font-display text-lg font-bold text-[#121629]">
+                <div className="w-full h-full rounded-full border-2 border-dashed border-[#CBD2E6] dark:border-[#344166] bg-[#F6F7FB] dark:bg-[#0E1424] flex flex-col items-center justify-center p-8 text-center">
+                  <Compass className="w-12 h-12 text-[#2541B2] dark:text-[#849DFF] mb-3" />
+                  <p className="font-display text-lg font-bold text-[#121629] dark:text-[#EFF3FB]">
                     {loading ? 'Cruzando mundos distintos...' : 'Ruleta lista para girar'}
                   </p>
-                  <p className="text-sm text-[#475069] mt-1 max-w-xs">
+                  <p className="text-sm text-[#475069] dark:text-[#A8B3CF] mt-1 max-w-xs">
                     {loading
                       ? `Procesando: ${CHANNEL_PREVIEW[activeAgentIndex]?.name}`
                       : 'Pulsa el botón para generar 12 gajos donde chocan deportes, ficción, política y arte.'}
@@ -393,25 +393,25 @@ export function RouletteSection({
           {/* Right: Winning Package + 1-10 Rating */}
           <div className="lg:col-span-6 space-y-6">
             {selectedSlice ? (
-              <div className="bg-white border border-[#121629] rounded-2xl p-6 sm:p-7 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475069] mb-2">
-                  <span className="font-semibold text-[#E84E3C]">{selectedSlice.ideaPackage.channel}</span>
+              <div className="bg-white dark:bg-[#13192B] border border-[#121629] dark:border-[#3A4A78] rounded-2xl p-6 sm:p-7 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#475069] dark:text-[#A8B3CF] mb-2">
+                  <span className="font-semibold text-[#E84E3C] dark:text-[#FF7868]">{selectedSlice.ideaPackage.channel}</span>
                   <span>{selectedSlice.ideaPackage.toneSummary}</span>
                 </div>
 
-                <h3 className="font-display text-3xl font-extrabold text-[#121629] mb-4">
+                <h3 className="font-display text-3xl font-extrabold text-[#121629] dark:text-[#EFF3FB] mb-4">
                   {selectedSlice.ideaPackage.randomName}
                 </h3>
 
                 {/* Related Themes */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] mb-5">
-                  <span className="font-semibold text-[#121629]">Temas mezclados:</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] dark:text-[#A8B3CF] mb-5">
+                  <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">Temas mezclados:</span>
                   {selectedSlice.ideaPackage.relatedThemes.map((t, idx) => (
                     <span key={t} className="inline-flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onExploreTheme(t)}
-                        className="text-[#2541B2] hover:underline font-semibold cursor-pointer"
+                        className="text-[#2541B2] dark:text-[#849DFF] hover:underline font-semibold cursor-pointer"
                       >
                         {t}
                       </button>
@@ -424,49 +424,49 @@ export function RouletteSection({
 
                 <div className="space-y-5">
                   <div>
-                    <p className="text-xs font-semibold text-[#475069] mb-1">
+                    <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-1">
                       01. Situación o conflicto híbrido
                     </p>
-                    <p className="text-sm sm:text-base text-[#121629] leading-relaxed">
+                    <p className="text-sm sm:text-base text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
                       {selectedSlice.ideaPackage.situation}
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-[#E2E6F0]">
-                    <p className="text-xs font-semibold text-[#475069] mb-2.5">
+                  <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B]">
+                    <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-2.5">
                       02. Cuatro elementos distintos entre sí
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {selectedSlice.ideaPackage.elements.map((el, i) => (
                         <div
                           key={`${el}-${i}`}
-                          className="px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm font-medium text-[#121629]"
+                          className="px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#192138] border border-[#E2E6F0] dark:border-[#283354] text-sm font-medium text-[#121629] dark:text-[#EFF3FB]"
                         >
-                          <span className="font-mono-tabular text-xs text-[#E84E3C] mr-2">0{i + 1}</span>
+                          <span className="font-mono-tabular text-xs text-[#E84E3C] dark:text-[#FF7868] mr-2">0{i + 1}</span>
                           {el}
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-[#E2E6F0]">
-                    <p className="text-xs font-semibold text-[#475069] mb-1">
+                  <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B]">
+                    <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-1">
                       03. Mecánica obligatoria
                     </p>
-                    <p className="text-sm sm:text-base font-medium text-[#121629] bg-[#EEF2FF] p-3.5 rounded-xl border border-[#DCE3FA]">
+                    <p className="text-sm sm:text-base font-medium text-[#121629] dark:text-[#EFF3FB] bg-[#EEF2FF] dark:bg-[#1B264B] p-3.5 rounded-xl border border-[#DCE3FA] dark:border-[#324584]">
                       {selectedSlice.ideaPackage.mechanic}
                     </p>
                   </div>
 
                   {/* Vote 1 to 10 for the Generated Idea */}
-                  <div className="pt-4 border-t border-[#E2E6F0]">
+                  <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B]">
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-xs font-semibold text-[#121629] inline-flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-[#121629] dark:text-[#EFF3FB] inline-flex items-center gap-1.5">
                         <Star className="w-3.5 h-3.5 text-[#E89B26] fill-[#E89B26]" />
                         Vota del 1 al 10 qué tan buena fue esta idea
                       </span>
                       {voteSaved && myIdeaVote && (
-                        <span className="text-xs font-semibold text-[#0F8B7D]">
+                        <span className="text-xs font-semibold text-[#0F8B7D] dark:text-[#3FD4C2]">
                           Voto guardado: {myIdeaVote}/10
                         </span>
                       )}
@@ -480,7 +480,7 @@ export function RouletteSection({
                           className={`py-2 rounded-lg font-mono-tabular text-xs font-bold transition-colors cursor-pointer ${
                             myIdeaVote === num
                               ? 'bg-[#E84E3C] text-white'
-                              : 'bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629]'
+                              : 'bg-[#F1F3F9] dark:bg-[#1B233A] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB]'
                           }`}
                         >
                           {num}
@@ -490,8 +490,8 @@ export function RouletteSection({
                   </div>
 
                   {selectedSlice.ideaPackage.sources.length > 0 && (
-                    <div className="pt-4 border-t border-[#E2E6F0]">
-                      <p className="text-xs font-semibold text-[#475069] mb-2">
+                    <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B]">
+                      <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-2">
                         Fuentes web consultadas
                       </p>
                       <ul className="space-y-1.5">
@@ -501,7 +501,7 @@ export function RouletteSection({
                               href={src.uri}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs text-[#2541B2] hover:underline"
+                              className="inline-flex items-center gap-1.5 text-xs text-[#2541B2] dark:text-[#849DFF] hover:underline"
                             >
                               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate max-w-[420px]">{src.title}</span>
@@ -512,7 +512,7 @@ export function RouletteSection({
                     </div>
                   )}
 
-                  <div className="pt-4 border-t border-[#E2E6F0] flex flex-wrap gap-3">
+                  <div className="pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B] flex flex-wrap gap-3">
                     <button
                       type="button"
                       onClick={() => onUseIdeaForPublication(selectedSlice.ideaPackage)}
@@ -524,44 +524,44 @@ export function RouletteSection({
                     <button
                       type="button"
                       onClick={() => onUseIdeaForImprove(selectedSlice.ideaPackage)}
-                      className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] text-white text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
                     >
                       Mejorar con subagentes
                     </button>
                     <button
                       type="button"
                       onClick={() => onUseIdeaForWordSearch(selectedSlice.ideaPackage)}
-                      className="px-4 py-2.5 bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629] text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
+                      className="px-4 py-2.5 bg-[#F1F3F9] dark:bg-[#1B233A] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB] text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer"
                     >
-                      <Sparkles className="w-4 h-4 text-[#2541B2]" />
+                      <Sparkles className="w-4 h-4 text-[#2541B2] dark:text-[#849DFF]" />
                       Usar en Sopa de Letras
                     </button>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="bg-white border border-[#E2E6F0] rounded-2xl p-6 sm:p-7">
-                <h3 className="font-display text-xl font-bold text-[#121629] mb-2">
+              <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] rounded-2xl p-6 sm:p-7">
+                <h3 className="font-display text-xl font-bold text-[#121629] dark:text-[#EFF3FB] mb-2">
                   Por qué la mezcla hace la magia
                 </h3>
-                <p className="text-sm text-[#475069] mb-5">
+                <p className="text-sm text-[#475069] dark:text-[#A8B3CF] mb-5">
                   En Zaravia ningún resultado encierra tus ideas en una sola categoría. Al caer la aguja recibirás:
                 </p>
-                <ol className="space-y-3 text-sm text-[#121629]">
+                <ol className="space-y-3 text-sm text-[#121629] dark:text-[#EFF3FB]">
                   <li className="flex gap-3">
-                    <span className="font-mono-tabular font-bold text-[#E84E3C]">01.</span>
+                    <span className="font-mono-tabular font-bold text-[#E84E3C] dark:text-[#FF7868]">01.</span>
                     <span>Un nombre inventado y memorable estilo Zaravia para bautizar tu obra.</span>
                   </li>
                   <li className="flex gap-3">
-                    <span className="font-mono-tabular font-bold text-[#E84E3C]">02.</span>
+                    <span className="font-mono-tabular font-bold text-[#E84E3C] dark:text-[#FF7868]">02.</span>
                     <span>Una situación donde chocan al menos dos disciplinas o épocas opuestas.</span>
                   </li>
                   <li className="flex gap-3">
-                    <span className="font-mono-tabular font-bold text-[#E84E3C]">03.</span>
+                    <span className="font-mono-tabular font-bold text-[#E84E3C] dark:text-[#FF7868]">03.</span>
                     <span>Cuatro elementos dispares (deporte, ficción, política, música u objetos reales).</span>
                   </li>
                   <li className="flex gap-3">
-                    <span className="font-mono-tabular font-bold text-[#E84E3C]">04.</span>
+                    <span className="font-mono-tabular font-bold text-[#E84E3C] dark:text-[#FF7868]">04.</span>
                     <span>Una mecánica accionable y votación del 1 al 10 para medir la fuerza de la idea.</span>
                   </li>
                 </ol>
@@ -569,11 +569,11 @@ export function RouletteSection({
             )}
 
             {/* Sub-Agent Channel Pipeline Status */}
-            <div className="bg-white border border-[#E2E6F0] rounded-2xl p-5 sm:p-6">
-              <h4 className="font-display text-base font-bold text-[#121629] mb-3">
+            <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] rounded-2xl p-5 sm:p-6">
+              <h4 className="font-display text-base font-bold text-[#121629] dark:text-[#EFF3FB] mb-3">
                 Canales híbridos conectados
               </h4>
-              <div className="divide-y divide-[#EEF1F8]">
+              <div className="divide-y divide-[#EEF1F8] dark:divide-[#242E4A]">
                 {(rouletteData?.agentReports ?? CHANNEL_PREVIEW.map((c, i) => ({
                   id: `preview-${i}`,
                   channelName: c.name,
@@ -585,10 +585,10 @@ export function RouletteSection({
                 }))).map((agent, idx) => (
                   <div key={agent.id} className="py-2.5 flex items-center justify-between gap-4 text-xs sm:text-sm">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#121629] truncate">{agent.channelName}</p>
-                      <p className="text-xs text-[#475069] truncate">{agent.focus}</p>
+                      <p className="font-semibold text-[#121629] dark:text-[#EFF3FB] truncate">{agent.channelName}</p>
+                      <p className="text-xs text-[#475069] dark:text-[#A8B3CF] truncate">{agent.focus}</p>
                     </div>
-                    <span className="font-mono-tabular text-xs text-[#475069] shrink-0">
+                    <span className="font-mono-tabular text-xs text-[#475069] dark:text-[#A8B3CF] shrink-0">
                       {loading
                         ? idx === activeAgentIndex
                           ? 'Cruzando...'

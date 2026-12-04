@@ -231,7 +231,7 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
               setTheme(e.target.value);
               regenerate(e.target.value);
             }}
-            className="px-3 py-2 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-900"
+            className="px-3 py-2 text-sm font-medium bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-[#2A3554] rounded-lg text-slate-900 dark:text-[#EFF3FB]"
           >
             {rouletteIdea && <option value="Desde tu Ruleta">Desde tu Ruleta actual</option>}
             {Object.keys(THEMED_BANKS).map((k) => (
@@ -245,7 +245,7 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
             <button
               type="button"
               onClick={handleGiveHint}
-              className="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-900 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-[#2A3554] hover:bg-slate-100 dark:hover:bg-[#242F4D] text-slate-900 dark:text-[#EFF3FB] text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
               Pista
@@ -253,7 +253,7 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
             <button
               type="button"
               onClick={() => regenerate(theme)}
-              className="px-3 py-2 bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 bg-slate-950 dark:bg-[#2541B2] hover:bg-slate-800 dark:hover:bg-[#3150CC] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Nueva sopa
@@ -263,7 +263,7 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
 
         {/* Accessible Large Grid */}
         <div
-          className="w-full max-w-[490px] bg-white border border-slate-200 rounded-xl p-2 sm:p-3 grid gap-1"
+          className="w-full max-w-[490px] bg-white dark:bg-[#13192B] border border-slate-200 dark:border-[#252F4B] rounded-xl p-2 sm:p-3 grid gap-1"
           style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))` }}
         >
           {puzzle.grid.map((row, r) =>
@@ -285,7 +285,7 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
                         ? 'bg-[#0F8B7D] text-white'
                         : isHint
                           ? 'bg-[#E89B26] text-[#121629]'
-                          : 'bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#121629]'
+                          : 'bg-[#F1F3F9] dark:bg-[#1D2640] hover:bg-[#E5E9F4] dark:hover:bg-[#2A3659] text-[#121629] dark:text-[#EFF3FB]'
                   }`}
                 >
                   {letter}
@@ -296,12 +296,12 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
         </div>
       </div>
 
-      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="lg:col-span-5 bg-white dark:bg-[#13192B] border border-slate-200 dark:border-[#252F4B] rounded-2xl p-5 sm:p-6 space-y-4">
         <div>
-          <h4 className="font-display text-lg font-bold text-slate-950">
+          <h4 className="font-display text-lg font-bold text-slate-950 dark:text-[#EFF3FB]">
             Palabras por descubrir ({foundWords.length}/{puzzle.placed.length})
           </h4>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-[#A8B3CF] mt-1">
             Toca la primera letra de una palabra y luego su última letra (en línea recta horizontal, vertical o diagonal).
           </p>
         </div>
@@ -314,8 +314,8 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
                 key={p.word}
                 className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold ${
                   found
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 line-through'
-                    : 'bg-slate-50 border-slate-200 text-slate-900'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 line-through'
+                    : 'bg-slate-50 dark:bg-[#0E1424] border-slate-200 dark:border-[#2A3554] text-slate-900 dark:text-[#EFF3FB]'
                 }`}
               >
                 {p.word}
@@ -325,13 +325,13 @@ export function WordSearchGame({ rouletteIdea }: WordSearchGameProps) {
         </div>
 
         {hintText && (
-          <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 p-3 rounded-lg">
+          <p className="text-xs text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-700/50 p-3 rounded-lg">
             {hintText}
           </p>
         )}
 
         {allCompleted && (
-          <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-800">
+          <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
             ¡Completaste toda la sopa de letras temática!
           </div>
         )}

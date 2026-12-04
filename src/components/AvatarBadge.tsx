@@ -46,7 +46,7 @@ function FrameSvgOverlay({
         className="absolute inset-0 w-full h-full pointer-events-none"
         aria-hidden="true"
       >
-        <circle cx="60" cy="60" r="47.2" fill="none" stroke="#CBD2E6" strokeWidth="2.5" />
+        <circle cx="60" cy="60" r="47.2" fill="none" className="stroke-[#CBD2E6] dark:stroke-[#465682]" strokeWidth="2.5" />
       </svg>
     );
   }

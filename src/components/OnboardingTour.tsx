@@ -114,7 +114,7 @@ export function OnboardingTour({ isOpen, onClose }: OnboardingTourProps) {
       role="dialog"
       aria-modal="false"
       aria-label="Tutorial interactivo de bienvenida en Zaravia"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 sm:w-[440px] bg-[#121629] text-white rounded-2xl border border-white/15 shadow-2xl overflow-hidden"
+      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 sm:w-[440px] bg-[#121629] dark:bg-[#19223B] text-white rounded-2xl border border-white/15 dark:border-[#34436D] shadow-2xl overflow-hidden"
     >
       {/* Top Progress Bar */}
       <div className="h-1.5 w-full bg-white/10">

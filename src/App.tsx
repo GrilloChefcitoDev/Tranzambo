@@ -63,6 +63,34 @@ export default function App() {
   const [musicGenre, setMusicGenre] = useState<MusicGenre>('lofi');
   const [musicVolume, setMusicVolume] = useState(0.28);
 
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem('zaravia_theme_v1');
+      if (saved === 'dark' || saved === 'light') return saved;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    const isDark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = theme;
+    try {
+      localStorage.setItem('zaravia_theme_v1', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
   const voterKey = user?.id ?? guestVoterId;
 
   // Restore session across reloads (HttpOnly persisted session on Express, local demo session on static hosts)
@@ -541,11 +569,13 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F7FB] text-[#121629]">
+    <div className="min-h-screen flex flex-col bg-[#F6F7FB] text-[#121629] dark:bg-[#0B0F1A] dark:text-[#EFF3FB] transition-colors duration-200">
       <IntroSplash isOpen={introOpen} onFinish={finishIntro} />
 
       <Header
         user={user}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         publications={publications}
         ratedIdeas={ratedIdeas}
         wallComments={wallComments}
@@ -626,7 +656,7 @@ export default function App() {
         />
       </main>
 
-      <footer className="bg-[#121629] text-slate-300 py-10">
+      <footer className="bg-[#121629] dark:bg-[#070A12] border-t border-transparent dark:border-[#222B45] text-slate-300 py-10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
           <div>
             <p className="font-display font-bold text-white text-base">Zaravia</p>

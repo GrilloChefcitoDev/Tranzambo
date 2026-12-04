@@ -389,28 +389,28 @@ export function CommunitySection({
       : user?.occupation || 'Inicia sesión para publicar con tus marcos y oficios';
 
   return (
-    <section id="comunidad" className="py-14 sm:py-18 border-b border-[#E2E6F0] bg-[#F6F7FB]">
+    <section id="comunidad" className="py-14 sm:py-18 border-b border-[#E2E6F0] dark:border-[#242E4A] bg-[#F6F7FB] dark:bg-[#0B0F1A] transition-colors duration-200">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 space-y-12">
         <div>
-          <p className="text-sm font-semibold text-[#0F8B7D] mb-2">
+          <p className="text-sm font-semibold text-[#0F8B7D] dark:text-[#3FD4C2] mb-2">
             Publicaciones con identidad propia, likes, votos 1-10 y marcos duales
           </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] [text-wrap:balance]">
+          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#121629] dark:text-[#EFF3FB] [text-wrap:balance]">
             Galería y Comunidad Creativa
           </h2>
-          <p className="text-base text-[#475069] mt-2 max-w-2xl">
+          <p className="text-base text-[#475069] dark:text-[#A8B3CF] mt-2 max-w-2xl">
             Publica dibujos, historietas, juegos, videos en streaming protegido (sin descarga), audios o paquetes. Haz clic sobre cualquier creador para ver su tarjeta completa con su marco dual y banner animado.
           </p>
         </div>
 
         {/* Publish Form */}
-        <div className="bg-white border border-[#E2E6F0] rounded-2xl p-6 sm:p-8">
+        <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] rounded-2xl p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
-              <h3 className="font-display text-xl font-bold text-[#121629]">
+              <h3 className="font-display text-xl font-bold text-[#121629] dark:text-[#EFF3FB]">
                 Publicar tu creación
               </h3>
-              <p className="text-sm text-[#475069]">
+              <p className="text-sm text-[#475069] dark:text-[#A8B3CF]">
                 Compatible con imágenes, GIF, videos protegidos (solo reproducción), audio (.wav/.mp3) y archivos (.zip/.rar).
               </p>
             </div>
@@ -428,7 +428,7 @@ export function CommunitySection({
           <form onSubmit={handlePublishSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-7 space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="pub-title">
+                <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="pub-title">
                   Título de tu obra
                 </label>
                 <input
@@ -438,20 +438,20 @@ export function CommunitySection({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Ej. Solvanya — Boceto de esgrima orbital"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#475069]/75 dark:placeholder:text-[#8E9AB9]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="pub-cat">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="pub-cat">
                     Formato / Categoría
                   </label>
                   <select
                     id="pub-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
                   >
                     {CATEGORIES.filter((c) => c !== 'Todas').map((c) => (
                       <option key={c} value={c}>
@@ -462,7 +462,7 @@ export function CommunitySection({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="pub-idea">
+                  <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="pub-idea">
                     Paquete de ruleta usado (opcional)
                   </label>
                   <input
@@ -471,13 +471,13 @@ export function CommunitySection({
                     value={ideaSummary}
                     onChange={(e) => setIdeaSummary(e.target.value)}
                     placeholder="Nombre o elementos de la ruleta"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#475069]/75 dark:placeholder:text-[#8E9AB9]"
                   />
                 </div>
               </div>
 
               <div>
-                <span className="block text-sm font-semibold text-[#121629] mb-1.5">
+                <span className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5">
                   Temas relacionados (máximo 4)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -490,8 +490,8 @@ export function CommunitySection({
                         onClick={() => toggleThemeChip(t)}
                         className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#121629] text-white'
-                            : 'bg-[#F1F3F9] hover:bg-[#E5E9F4] text-[#475069]'
+                            ? 'bg-[#121629] dark:bg-[#2541B2] text-white'
+                            : 'bg-[#F1F3F9] dark:bg-[#1B233A] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#475069] dark:text-[#A8B3CF]'
                         }`}
                       >
                         {t}
@@ -502,7 +502,7 @@ export function CommunitySection({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[#121629] mb-1.5" htmlFor="pub-desc">
+                <label className="block text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] mb-1.5" htmlFor="pub-desc">
                   Historia o explicación del proyecto
                 </label>
                 <textarea
@@ -512,14 +512,14 @@ export function CommunitySection({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Cuenta cómo mezclaste los elementos y la mecánica..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#475069]/75 dark:placeholder:text-[#8E9AB9]"
                 />
               </div>
             </div>
 
             <div className="md:col-span-5 flex flex-col justify-between gap-4">
               {/* Authenticated Author Identity Preview */}
-              <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] flex items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <AvatarBadge
                     src={previewAvatar}
@@ -532,18 +532,18 @@ export function CommunitySection({
                     size="md"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs text-[#475069]">
+                    <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                       {user ? 'Publicando como:' : 'Vista previa de autor:'}
                     </p>
-                    <p className="text-sm font-bold text-[#121629] truncate">{previewName}</p>
-                    <p className="text-xs text-[#2541B2] truncate">{previewRoles}</p>
+                    <p className="text-sm font-bold text-[#121629] dark:text-[#EFF3FB] truncate">{previewName}</p>
+                    <p className="text-xs text-[#2541B2] dark:text-[#849DFF] truncate">{previewRoles}</p>
                   </div>
                 </div>
                 {user && (
                   <button
                     type="button"
                     onClick={onOpenAuth}
-                    className="text-xs font-semibold text-[#121629] hover:underline shrink-0 cursor-pointer"
+                    className="text-xs font-semibold text-[#121629] dark:text-[#EFF3FB] hover:underline shrink-0 cursor-pointer"
                   >
                     Editar marco
                   </button>
@@ -552,13 +552,13 @@ export function CommunitySection({
 
               <label
                 htmlFor="pub-file"
-                className="flex-1 flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-[#CBD2E6] bg-[#F6F7FB] hover:bg-[#EEF1F8] transition-colors cursor-pointer text-center"
+                className="flex-1 flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-[#CBD2E6] dark:border-[#344166] bg-[#F6F7FB] dark:bg-[#0E1424] hover:bg-[#EEF1F8] dark:hover:bg-[#1A2238] transition-colors cursor-pointer text-center"
               >
-                <UploadCloud className="w-8 h-8 text-[#2541B2] mb-2" />
-                <span className="text-sm font-semibold text-[#121629]">
+                <UploadCloud className="w-8 h-8 text-[#2541B2] dark:text-[#849DFF] mb-2" />
+                <span className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB]">
                   {selectedFile ? selectedFile.name : 'Adjuntar archivo multimedia o paquete'}
                 </span>
-                <span className="text-xs text-[#475069] mt-1">
+                <span className="text-xs text-[#475069] dark:text-[#A8B3CF] mt-1">
                   {selectedFile
                     ? formatBytes(selectedFile.size)
                     : 'PNG, JPG, GIF, MP4, WEBM, WAV, MP3, ZIP o RAR'}
@@ -573,16 +573,16 @@ export function CommunitySection({
               </label>
 
               {pubError && (
-                <div className="p-3 rounded-xl bg-rose-50 text-xs text-rose-800">{pubError}</div>
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-transparent dark:border-rose-800/60 text-xs text-rose-800 dark:text-rose-200">{pubError}</div>
               )}
               {pubSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 text-xs text-emerald-800">{pubSuccess}</div>
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-transparent dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-200">{pubSuccess}</div>
               )}
 
               <button
                 type="submit"
                 disabled={submittingPub}
-                className="w-full py-3 px-5 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                className="w-full py-3 px-5 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
               >
                 {submittingPub ? 'Subiendo obra...' : 'Publicar en galería'}
               </button>
@@ -592,7 +592,7 @@ export function CommunitySection({
 
         {/* Category + Theme Filters */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#E9EDF6] rounded-xl w-fit max-w-full">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[#E9EDF6] dark:bg-[#1B233A] rounded-xl w-fit max-w-full">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
@@ -600,8 +600,8 @@ export function CommunitySection({
                 onClick={() => setFilterCat(cat)}
                 className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   filterCat === cat
-                    ? 'bg-white text-[#121629] shadow-2xs'
-                    : 'text-[#475069] hover:text-[#121629]'
+                    ? 'bg-white dark:bg-[#2541B2] text-[#121629] dark:text-white shadow-2xs'
+                    : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                 }`}
               >
                 {cat}
@@ -613,7 +613,7 @@ export function CommunitySection({
             <button
               type="button"
               onClick={() => onSelectThemeFilter('Todos')}
-              className="text-xs font-semibold text-[#2541B2] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#2541B2] dark:text-[#849DFF] hover:underline cursor-pointer"
             >
               Tema activo: {selectedThemeFilter} (quitar filtro)
             </button>
@@ -622,13 +622,13 @@ export function CommunitySection({
 
         {/* Publications Grid */}
         {loadingList ? (
-          <p className="text-sm text-[#475069]">Cargando publicaciones de la comunidad...</p>
+          <p className="text-sm text-[#475069] dark:text-[#A8B3CF]">Cargando publicaciones de la comunidad...</p>
         ) : filteredPublications.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-white border border-[#E2E6F0] text-center">
-            <p className="text-base font-semibold text-[#121629]">
+          <div className="p-8 rounded-2xl bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] text-center">
+            <p className="text-base font-semibold text-[#121629] dark:text-[#EFF3FB]">
               No hay publicaciones que coincidan con este filtro.
             </p>
-            <p className="text-sm text-[#475069] mt-1">
+            <p className="text-sm text-[#475069] dark:text-[#A8B3CF] mt-1">
               Cambia el filtro o publica la primera creación con esta combinación.
             </p>
           </div>
@@ -647,16 +647,16 @@ export function CommunitySection({
                 <article
                   key={pub.id}
                   id={`pub-${pub.id}`}
-                  className={`bg-white rounded-2xl overflow-hidden flex flex-col justify-between transition-all ${
+                  className={`bg-white dark:bg-[#13192B] rounded-2xl overflow-hidden flex flex-col justify-between transition-all ${
                     highlightedId === pub.id
                       ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
-                      : 'border border-[#E2E6F0]'
+                      : 'border border-[#E2E6F0] dark:border-[#252F4B]'
                   }`}
                 >
                   <div>
                     {/* Media Slot */}
                     {(pub.mediaKind === 'image' || pub.mediaKind === 'gif') && resolvedUrl ? (
-                      <div className="aspect-4/3 bg-[#EEF1F8] border-b border-[#E2E6F0] overflow-hidden">
+                      <div className="aspect-4/3 bg-[#EEF1F8] dark:bg-[#0E1424] border-b border-[#E2E6F0] dark:border-[#252F4B] overflow-hidden">
                         <img
                           src={resolvedUrl}
                           alt={pub.title}
@@ -666,7 +666,7 @@ export function CommunitySection({
                       </div>
                     ) : pub.mediaKind === 'video' && resolvedUrl ? (
                       <div
-                        className="aspect-video bg-[#121629] border-b border-[#E2E6F0] select-none"
+                        className="aspect-video bg-[#121629] border-b border-[#E2E6F0] dark:border-[#252F4B] select-none"
                         onContextMenu={(e) => e.preventDefault()}
                       >
                         <video
@@ -680,8 +680,8 @@ export function CommunitySection({
                         />
                       </div>
                     ) : pub.mediaKind === 'audio' && resolvedUrl ? (
-                      <div className="p-6 bg-[#F6F7FB] border-b border-[#E2E6F0]">
-                        <p className="text-xs font-semibold text-[#475069] mb-2">
+                      <div className="p-6 bg-[#F6F7FB] dark:bg-[#1A2238] border-b border-[#E2E6F0] dark:border-[#252F4B]">
+                        <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-2">
                           Audio adjunto · {pub.mediaName}
                         </p>
                         <audio
@@ -693,14 +693,14 @@ export function CommunitySection({
                         />
                       </div>
                     ) : pub.mediaKind === 'archive' && resolvedUrl ? (
-                      <div className="p-6 bg-[#F6F7FB] border-b border-[#E2E6F0] flex items-center justify-between gap-4">
+                      <div className="p-6 bg-[#F6F7FB] dark:bg-[#1A2238] border-b border-[#E2E6F0] dark:border-[#252F4B] flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 min-w-0">
                           <FileArchive className="w-8 h-8 text-[#E84E3C] shrink-0" />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#121629] truncate">
+                            <p className="text-sm font-semibold text-[#121629] dark:text-[#EFF3FB] truncate">
                               {pub.mediaName}
                             </p>
-                            <p className="text-xs text-[#475069]">
+                            <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                               Archivo comprimido · {formatBytes(pub.mediaSize)}
                             </p>
                           </div>
@@ -708,7 +708,7 @@ export function CommunitySection({
                         <a
                           href={resolvedUrl}
                           download={pub.mediaName}
-                          className="px-3.5 py-2 bg-[#121629] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 hover:bg-[#1E2440]"
+                          className="px-3.5 py-2 bg-[#121629] dark:bg-[#2541B2] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 hover:bg-[#1E2440] dark:hover:bg-[#3150CC]"
                         >
                           <Download className="w-3.5 h-3.5" />
                           Descargar
@@ -737,36 +737,36 @@ export function CommunitySection({
                             size="md"
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-[#121629] group-hover:text-[#E84E3C] transition-colors truncate">
+                            <p className="text-sm font-bold text-[#121629] dark:text-[#EFF3FB] group-hover:text-[#E84E3C] dark:group-hover:text-[#FF7868] transition-colors truncate">
                               {authorProfile.username}
                             </p>
-                            <p className="text-xs text-[#475069] truncate">
+                            <p className="text-xs text-[#475069] dark:text-[#A8B3CF] truncate">
                               {authorProfile.occupation} · {pub.category}
                             </p>
                           </div>
                         </button>
-                        <span className="text-xs text-[#475069] shrink-0">
+                        <span className="text-xs text-[#475069] dark:text-[#A8B3CF] shrink-0">
                           {formatDate(pub.createdAt)}
                         </span>
                       </div>
 
-                      <h3 className="font-display text-xl font-bold text-[#121629] mb-2">
+                      <h3 className="font-display text-xl font-bold text-[#121629] dark:text-[#EFF3FB] mb-2">
                         {pub.title}
                       </h3>
 
-                      <p className="text-sm text-[#475069] leading-relaxed mb-3">
+                      <p className="text-sm text-[#475069] dark:text-[#CBD4EA] leading-relaxed mb-3">
                         {pub.description}
                       </p>
 
                       {pub.relatedThemes && pub.relatedThemes.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] mb-3">
-                          <span className="font-semibold text-[#121629]">Temas:</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#475069] dark:text-[#A8B3CF] mb-3">
+                          <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">Temas:</span>
                           {pub.relatedThemes.map((t, i) => (
                             <span key={t} className="inline-flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => onSelectThemeFilter(t)}
-                                className="text-[#2541B2] hover:underline font-semibold cursor-pointer"
+                                className="text-[#2541B2] dark:text-[#849DFF] hover:underline font-semibold cursor-pointer"
                               >
                                 {t}
                               </button>
@@ -777,7 +777,7 @@ export function CommunitySection({
                       )}
 
                       {pub.ideaSummary && (
-                        <p className="text-xs text-[#475069] bg-[#F6F7FB] p-3 rounded-xl border border-[#E2E6F0]">
+                        <p className="text-xs text-[#475069] dark:text-[#CBD4EA] bg-[#F6F7FB] dark:bg-[#1A2238] p-3 rounded-xl border border-[#E2E6F0] dark:border-[#283354]">
                           {pub.ideaSummary}
                         </p>
                       )}
@@ -785,15 +785,15 @@ export function CommunitySection({
                   </div>
 
                   {/* Rating 1-10 + Like + Comments Footer */}
-                  <div className="px-6 py-4 border-t border-[#E2E6F0] bg-[#F6F7FB]/80 space-y-3">
+                  <div className="px-6 py-4 border-t border-[#E2E6F0] dark:border-[#252F4B] bg-[#F6F7FB]/80 dark:bg-[#101627] space-y-3">
                     <div>
-                      <div className="flex items-center justify-between text-xs text-[#475069] mb-1.5">
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#121629]">
+                      <div className="flex items-center justify-between text-xs text-[#475069] dark:text-[#A8B3CF] mb-1.5">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#121629] dark:text-[#EFF3FB]">
                           <Star className="w-3.5 h-3.5 text-[#E89B26] fill-[#E89B26]" />
                           Nota: {avg}/10 ({voteCount})
                         </span>
                         {myScore !== null && (
-                          <span className="text-[#E84E3C] font-semibold">Tu voto: {myScore}</span>
+                          <span className="text-[#E84E3C] dark:text-[#FF7868] font-semibold">Tu voto: {myScore}</span>
                         )}
                       </div>
                       <div className="grid grid-cols-10 gap-1">
@@ -805,7 +805,7 @@ export function CommunitySection({
                             className={`py-1 rounded font-mono-tabular text-[11px] font-bold transition-colors cursor-pointer ${
                               myScore === num
                                 ? 'bg-[#E84E3C] text-white'
-                                : 'bg-white border border-[#E2E6F0] hover:bg-[#E5E9F4] text-[#121629]'
+                                : 'bg-white dark:bg-[#1B233A] border border-[#E2E6F0] dark:border-[#2C3757] hover:bg-[#E5E9F4] dark:hover:bg-[#25304F] text-[#121629] dark:text-[#EFF3FB]'
                             }`}
                           >
                             {num}
@@ -819,10 +819,10 @@ export function CommunitySection({
                         type="button"
                         onClick={() => onToggleLike(pub.id)}
                         className={`inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer transition-colors ${
-                          isLiked ? 'text-[#E84E3C]' : 'text-[#475069] hover:text-[#121629]'
+                          isLiked ? 'text-[#E84E3C] dark:text-[#FF7868]' : 'text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white'
                         }`}
                       >
-                        <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#E84E3C]' : ''}`} />
+                        <Heart className={`w-4 h-4 ${isLiked ? 'fill-[#E84E3C] dark:fill-[#FF7868]' : ''}`} />
                         <span className="font-mono-tabular">{pub.likes.length}</span>
                         <span>Me gusta</span>
                       </button>
@@ -830,7 +830,7 @@ export function CommunitySection({
                       <button
                         type="button"
                         onClick={() => handleToggleComments(pub.id)}
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475069] hover:text-[#121629] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475069] dark:text-[#A8B3CF] hover:text-[#121629] dark:hover:text-white cursor-pointer"
                       >
                         <MessageSquare className="w-4 h-4" />
                         <span>
@@ -840,15 +840,15 @@ export function CommunitySection({
                     </div>
 
                     {isExpanded && (
-                      <div className="mt-3 pt-3 border-t border-[#E2E6F0] space-y-3">
+                      <div className="mt-3 pt-3 border-t border-[#E2E6F0] dark:border-[#252F4B] space-y-3">
                         {comments.length === 0 ? (
-                          <p className="text-xs text-[#475069]">
+                          <p className="text-xs text-[#475069] dark:text-[#A8B3CF]">
                             Sé la primera persona en comentar esta publicación.
                           </p>
                         ) : (
                           <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                             {comments.map((c) => (
-                              <div key={c.id} className="p-3 rounded-xl bg-white border border-[#E2E6F0]">
+                              <div key={c.id} className="p-3 rounded-xl bg-white dark:bg-[#171F35] border border-[#E2E6F0] dark:border-[#2A3554]">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -869,7 +869,7 @@ export function CommunitySection({
                                       createdAt: c.createdAt,
                                     })
                                   }
-                                  className="flex items-center gap-2 text-xs text-[#475069] mb-1.5 hover:text-[#121629] cursor-pointer"
+                                  className="flex items-center gap-2 text-xs text-[#475069] dark:text-[#A8B3CF] mb-1.5 hover:text-[#121629] dark:hover:text-white cursor-pointer"
                                 >
                                   <AvatarBadge
                                     src={c.authorAvatar}
@@ -880,11 +880,11 @@ export function CommunitySection({
                                     avatarAdjust={c.authorAvatarAdjust}
                                     size="sm"
                                   />
-                                  <span className="font-semibold text-[#121629]">{c.authorName}</span>
+                                  <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">{c.authorName}</span>
                                   <span aria-hidden="true">·</span>
                                   <span>{c.authorOccupation}</span>
                                 </button>
-                                <p className="text-sm text-[#121629]">{c.text}</p>
+                                <p className="text-sm text-[#121629] dark:text-[#EFF3FB]">{c.text}</p>
                               </div>
                             ))}
                           </div>
@@ -900,11 +900,11 @@ export function CommunitySection({
                             placeholder={
                               user ? 'Escribe un comentario...' : 'Inicia sesión para comentar'
                             }
-                            className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#E2E6F0] text-sm text-[#121629]"
+                            className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#475069]/75 dark:placeholder:text-[#8E9AB9]"
                           />
                           <button
                             type="submit"
-                            className="px-4 py-2 bg-[#121629] hover:bg-[#1E2440] text-white text-xs font-semibold rounded-xl cursor-pointer shrink-0"
+                            className="px-4 py-2 bg-[#121629] hover:bg-[#1E2440] dark:bg-[#2541B2] dark:hover:bg-[#3150CC] text-white text-xs font-semibold rounded-xl cursor-pointer shrink-0"
                           >
                             Enviar
                           </button>
@@ -919,12 +919,12 @@ export function CommunitySection({
         )}
 
         {/* Dedicated General Comments & Debate Wall */}
-        <div className="bg-white border border-[#E2E6F0] rounded-2xl p-6 sm:p-8">
+        <div className="bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#252F4B] rounded-2xl p-6 sm:p-8">
           <div className="mb-6">
-            <h3 className="font-display text-2xl font-bold text-[#121629]">
+            <h3 className="font-display text-2xl font-bold text-[#121629] dark:text-[#EFF3FB]">
               Muro de Comentarios e Ideas
             </h3>
-            <p className="text-sm text-[#475069] mt-1">
+            <p className="text-sm text-[#475069] dark:text-[#A8B3CF] mt-1">
               Comparte opiniones sobre combinaciones de la ruleta o deja feedback para Grillo Studios y Clarity Studios.
             </p>
           </div>
@@ -934,7 +934,7 @@ export function CommunitySection({
               aria-label="Tema del comentario"
               value={wallTopic}
               onChange={(e) => setWallTopic(e.target.value)}
-              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB]"
             >
               <option value="Mezclas Locas">Mezclas Locas</option>
               <option value="Grillo × Clarity">Grillo × Clarity</option>
@@ -950,7 +950,7 @@ export function CommunitySection({
                   ? 'Escribe tu comentario para la comunidad...'
                   : 'Inicia sesión para dejar un comentario...'
               }
-              className="sm:col-span-7 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
+              className="sm:col-span-7 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] dark:bg-[#0E1424] border border-[#E2E6F0] dark:border-[#2A3554] text-sm text-[#121629] dark:text-[#EFF3FB] placeholder:text-[#475069]/75 dark:placeholder:text-[#8E9AB9]"
             />
             <button
               type="submit"
@@ -961,17 +961,17 @@ export function CommunitySection({
             </button>
           </form>
 
-          {wallError && <p className="text-xs text-rose-700 mb-4">{wallError}</p>}
+          {wallError && <p className="text-xs text-rose-700 dark:text-rose-300 mb-4">{wallError}</p>}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {wallComments.map((wc) => (
               <div
                 key={wc.id}
                 id={`wall-${wc.id}`}
-                className={`p-4 rounded-xl bg-[#F6F7FB] transition-all ${
+                className={`p-4 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] transition-all ${
                   highlightedId === wc.id
                     ? 'border-2 border-[#E84E3C] ring-4 ring-[#E84E3C]/15'
-                    : 'border border-[#E2E6F0]'
+                    : 'border border-[#E2E6F0] dark:border-[#283354]'
                 }`}
               >
                 <button
@@ -994,7 +994,7 @@ export function CommunitySection({
                       createdAt: wc.createdAt,
                     })
                   }
-                  className="flex flex-wrap items-center gap-2 text-xs text-[#475069] mb-2 hover:text-[#121629] cursor-pointer"
+                  className="flex flex-wrap items-center gap-2 text-xs text-[#475069] dark:text-[#A8B3CF] mb-2 hover:text-[#121629] dark:hover:text-white cursor-pointer"
                 >
                   <AvatarBadge
                     src={wc.authorAvatar}
@@ -1005,13 +1005,13 @@ export function CommunitySection({
                     avatarAdjust={wc.authorAvatarAdjust}
                     size="sm"
                   />
-                  <span className="font-semibold text-[#121629]">{wc.authorName}</span>
+                  <span className="font-semibold text-[#121629] dark:text-[#EFF3FB]">{wc.authorName}</span>
                   <span aria-hidden="true">·</span>
                   <span>{wc.authorOccupation}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#2541B2] font-semibold">{wc.topicTag}</span>
+                  <span className="text-[#2541B2] dark:text-[#849DFF] font-semibold">{wc.topicTag}</span>
                 </button>
-                <p className="text-sm text-[#121629] leading-relaxed">{wc.text}</p>
+                <p className="text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed">{wc.text}</p>
               </div>
             ))}
           </div>

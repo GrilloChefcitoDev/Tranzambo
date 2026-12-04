@@ -27,14 +27,14 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/65 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121629]/65 dark:bg-black/75 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Perfil de ${profile.username}`}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl overflow-hidden bg-white border border-[#E2E6F0] shadow-2xl"
+        className="w-full max-w-md rounded-2xl overflow-hidden bg-white dark:bg-[#13192B] border border-[#E2E6F0] dark:border-[#2A3554] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Adjustable Discord-surpassing Banner Area */}
@@ -97,7 +97,7 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
         {/* Avatar overlapping banner with dual-color animated frame */}
         <div className="px-6 pb-6">
           <div className="-mt-12 mb-3 flex items-end justify-between gap-3">
-            <div className="p-1.5 rounded-full bg-white shadow-sm">
+            <div className="p-1.5 rounded-full bg-white dark:bg-[#13192B] shadow-sm">
               <AvatarBadge
                 src={profile.avatarUrl}
                 name={profile.username}
@@ -109,35 +109,35 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
                 size="xl"
               />
             </div>
-            <span className="text-xs font-medium text-[#475069] pb-1">
+            <span className="text-xs font-medium text-[#475069] dark:text-[#A8B3CF] pb-1">
               Miembro desde {memberDate}
             </span>
           </div>
 
-          <h3 className="font-display text-2xl font-extrabold text-[#121629]">
+          <h3 className="font-display text-2xl font-extrabold text-[#121629] dark:text-[#EFF3FB]">
             {profile.username}
           </h3>
 
           {/* Multiple Roles / Occupations shown cleanly without pill-spam */}
-          <p className="text-sm font-semibold text-[#2541B2] mt-0.5">
+          <p className="text-sm font-semibold text-[#2541B2] dark:text-[#849DFF] mt-0.5">
             {roles.length > 0 ? roles.join(' · ') : profile.occupation}
           </p>
 
           {profile.customFrameRecipe && (
-            <p className="text-xs text-[#0F8B7D] font-semibold mt-1">
+            <p className="text-xs text-[#0F8B7D] dark:text-[#3FD4C2] font-semibold mt-1">
               Marco verificado: {profile.customFrameRecipe.name} ({profile.customFrameRecipe.qualityScore}/10)
             </p>
           )}
 
           {profile.customStatus && (
-            <p className="mt-3 px-3.5 py-2 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-xs font-medium text-[#121629]">
+            <p className="mt-3 px-3.5 py-2 rounded-xl bg-[#F6F7FB] dark:bg-[#1A2238] border border-[#E2E6F0] dark:border-[#283354] text-xs font-medium text-[#121629] dark:text-[#EFF3FB]">
               Estado actual: {profile.customStatus}
             </p>
           )}
 
-          <div className="mt-4 pt-4 border-t border-[#E2E6F0]">
-            <p className="text-xs font-semibold text-[#475069] mb-1">Acerca de mí</p>
-            <p className="text-sm text-[#121629] leading-relaxed">
+          <div className="mt-4 pt-4 border-t border-[#E2E6F0] dark:border-[#252F4B]">
+            <p className="text-xs font-semibold text-[#475069] dark:text-[#A8B3CF] mb-1">Acerca de mí</p>
+            <p className="text-sm text-[#121629] dark:text-[#EFF3FB] leading-relaxed">
               {profile.bio || 'Creador activo dentro de la comunidad de Zaravia.'}
             </p>
           </div>

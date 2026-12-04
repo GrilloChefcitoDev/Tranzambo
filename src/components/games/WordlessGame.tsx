@@ -137,13 +137,13 @@ export function WordlessGame() {
   return (
     <div className="max-w-lg mx-auto flex flex-col items-center">
       <div className="w-full flex items-center justify-between gap-4 mb-5">
-        <div className="text-sm text-slate-600">
-          Racha actual: <span className="font-mono-tabular font-bold text-slate-950">{streak}</span>
+        <div className="text-sm text-slate-600 dark:text-[#A8B3CF]">
+          Racha actual: <span className="font-mono-tabular font-bold text-slate-950 dark:text-[#EFF3FB]">{streak}</span>
         </div>
         <button
           type="button"
           onClick={startNewWord}
-          className="px-3.5 py-1.5 bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-1.5 bg-slate-950 dark:bg-[#2541B2] hover:bg-slate-800 dark:hover:bg-[#3150CC] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Nueva palabra
@@ -164,15 +164,15 @@ export function WordlessGame() {
                 const letter = word[colIdx] ?? '';
                 const state = states ? states[colIdx] : 'empty';
 
-                let cellStyle = 'bg-white border-slate-200 text-slate-900';
+                let cellStyle = 'bg-white dark:bg-[#0E1424] border-slate-200 dark:border-[#2A3554] text-slate-900 dark:text-[#EFF3FB]';
                 if (state === 'correct') {
                   cellStyle = 'bg-emerald-600 border-emerald-600 text-white';
                 } else if (state === 'present') {
                   cellStyle = 'bg-amber-400 border-amber-500 text-slate-950';
                 } else if (state === 'absent') {
-                  cellStyle = 'bg-slate-600 border-slate-600 text-white';
+                  cellStyle = 'bg-slate-600 dark:bg-slate-700 border-slate-600 dark:border-slate-700 text-white';
                 } else if (letter) {
-                  cellStyle = 'bg-white border-slate-900 text-slate-950';
+                  cellStyle = 'bg-white dark:bg-[#13192B] border-slate-900 dark:border-[#849DFF] text-slate-950 dark:text-white';
                 }
 
                 return (
@@ -190,7 +190,7 @@ export function WordlessGame() {
       </div>
 
       {/* Non-hue legend */}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 mb-4">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-[#A8B3CF] mb-4">
         <span>Verde: letra y sitio exactos</span>
         <span aria-hidden="true">·</span>
         <span>Ámbar: letra en otro sitio</span>
@@ -198,16 +198,16 @@ export function WordlessGame() {
         <span>Gris: no está</span>
       </div>
 
-      {feedback && <p className="text-sm font-medium text-[#E84E3C] mb-3">{feedback}</p>}
+      {feedback && <p className="text-sm font-medium text-[#E84E3C] dark:text-[#FF7868] mb-3">{feedback}</p>}
 
       {status === 'won' && (
-        <div className="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-800">
+        <div className="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
           ¡Adivinaste la palabra {target} en {guesses.length} intentos!
         </div>
       )}
 
       {status === 'lost' && (
-        <div className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-sm font-semibold text-rose-800">
+        <div className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-sm font-semibold text-rose-800 dark:text-rose-200">
           Se acabaron los intentos. La palabra era {target}.
         </div>
       )}
@@ -218,10 +218,10 @@ export function WordlessGame() {
           <div key={rIdx} className="flex justify-center gap-1 sm:gap-1.5">
             {row.map((key) => {
               const st = keyStates.get(key) ?? 'empty';
-              let bg = 'bg-slate-200 text-slate-900 hover:bg-slate-300';
+              let bg = 'bg-slate-200 dark:bg-[#242F4D] text-slate-900 dark:text-[#EFF3FB] hover:bg-slate-300 dark:hover:bg-[#314069]';
               if (st === 'correct') bg = 'bg-emerald-600 text-white';
               else if (st === 'present') bg = 'bg-amber-400 text-slate-950';
-              else if (st === 'absent') bg = 'bg-slate-600 text-white';
+              else if (st === 'absent') bg = 'bg-slate-600 dark:bg-slate-800 text-white';
 
               const isWide = key === 'ENVIAR' || key === 'BORRAR';
 

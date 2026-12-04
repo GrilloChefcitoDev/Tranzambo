@@ -516,13 +516,13 @@ export function ChessGame() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <div className="lg:col-span-7 flex flex-col items-center">
         <div className="w-full max-w-[460px] mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-slate-900">{statusText}</p>
+          <p className="text-sm font-semibold text-slate-900 dark:text-[#EFF3FB]">{statusText}</p>
           <div className="flex items-center gap-2">
             <select
               aria-label="Dificultad de ajedrez"
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value as 'aprendiz' | 'estratega')}
-              className="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-900"
+              className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-[#2A3554] rounded-lg text-slate-900 dark:text-[#EFF3FB]"
             >
               <option value="aprendiz">Nivel Aprendiz</option>
               <option value="estratega">Nivel Estratega</option>
@@ -530,7 +530,7 @@ export function ChessGame() {
             <button
               type="button"
               onClick={() => setFlipped((f) => !f)}
-              className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 text-slate-900 cursor-pointer"
+              className="p-2 bg-white dark:bg-[#0E1424] border border-slate-200 dark:border-[#2A3554] rounded-lg hover:bg-slate-100 dark:hover:bg-[#242F4D] text-slate-900 dark:text-[#EFF3FB] cursor-pointer"
               title="Girar tablero"
               aria-label="Girar tablero"
             >
@@ -539,7 +539,7 @@ export function ChessGame() {
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-1.5 bg-slate-950 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 bg-slate-950 dark:bg-[#2541B2] text-white text-xs font-semibold rounded-lg hover:bg-slate-800 dark:hover:bg-[#3150CC] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reiniciar
@@ -547,7 +547,7 @@ export function ChessGame() {
           </div>
         </div>
 
-        <div className="w-full max-w-[460px] aspect-square border-4 border-slate-900 rounded-xl overflow-hidden shadow-sm grid grid-cols-8">
+        <div className="w-full max-w-[460px] aspect-square border-4 border-slate-900 dark:border-[#344269] rounded-xl overflow-hidden shadow-sm grid grid-cols-8">
           {rowOrder.map((r) =>
             colOrder.map((c) => {
               const isDark = (r + c) % 2 === 1;
@@ -565,7 +565,7 @@ export function ChessGame() {
                       ? 'bg-[#E84E3C]'
                       : isDark
                         ? 'bg-slate-600 hover:bg-slate-500'
-                        : 'bg-slate-100 hover:bg-slate-200'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-300 dark:hover:bg-slate-200'
                   }`}
                   aria-label={`Casilla ${'abcdefgh'[c]}${8 - r}`}
                 >
@@ -593,25 +593,25 @@ export function ChessGame() {
         </div>
       </div>
 
-      <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
-        <h4 className="font-display text-lg font-bold text-slate-950 mb-2">
+      <div className="lg:col-span-5 bg-white dark:bg-[#13192B] border border-slate-200 dark:border-[#252F4B] rounded-2xl p-5 sm:p-6">
+        <h4 className="font-display text-lg font-bold text-slate-950 dark:text-[#EFF3FB] mb-2">
           Registro de jugadas
         </h4>
-        <p className="text-xs text-slate-600 mb-4">
+        <p className="text-xs text-slate-600 dark:text-[#A8B3CF] mb-4">
           Juegas con piezas blancas. Pulsa una pieza para resaltar sus movimientos legales, incluyendo enroque y captura al paso.
         </p>
 
         {history.length === 0 ? (
-          <p className="text-sm text-slate-500 py-4">Aún no se han realizado movimientos.</p>
+          <p className="text-sm text-slate-500 dark:text-[#8E9AB9] py-4">Aún no se han realizado movimientos.</p>
         ) : (
           <div className="max-h-72 overflow-y-auto grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono-tabular text-xs sm:text-sm">
             {Array.from({ length: Math.ceil(history.length / 2) }).map((_, turnIdx) => (
               <div key={turnIdx} className="contents">
-                <div className="py-1 border-b border-slate-200 text-slate-900">
-                  <span className="text-slate-400 mr-2">{turnIdx + 1}.</span>
+                <div className="py-1 border-b border-slate-200 dark:border-[#242E4A] text-slate-900 dark:text-[#EFF3FB]">
+                  <span className="text-slate-400 dark:text-[#8E9AB9] mr-2">{turnIdx + 1}.</span>
                   {history[turnIdx * 2]}
                 </div>
-                <div className="py-1 border-b border-slate-200 text-slate-900">
+                <div className="py-1 border-b border-slate-200 dark:border-[#242E4A] text-slate-900 dark:text-[#EFF3FB]">
                   {history[turnIdx * 2 + 1] ?? '...'}
                 </div>
               </div>
