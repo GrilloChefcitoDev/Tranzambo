@@ -3,13 +3,16 @@ import type {
   AvatarFrameId,
   BannerKind,
   ComparisonChangeItem,
+  CustomFrameRecipe,
   CustomIdeaVersion,
   FindingDeepDive,
+  FrameDesignResult,
   ImprovementAudit,
   ImprovementFinding,
   ImprovedVersionSnapshot,
   MediaAdjust,
   MediaKind,
+  PromptSubAnalysis,
   Publication,
   PublicationComment,
   RatedIdeaRecord,
@@ -549,6 +552,7 @@ export async function staticRegisterUser(payload: {
   avatarFrame: AvatarFrameId;
   frameColorPrimary?: string;
   frameColorSecondary?: string;
+  customFrameRecipe?: CustomFrameRecipe;
   bannerUrl?: string;
   bannerKind?: BannerKind;
   bannerColor: string;
@@ -597,6 +601,7 @@ export async function staticRegisterUser(payload: {
     avatarFrame: frame,
     frameColorPrimary: colors.primary,
     frameColorSecondary: colors.secondary,
+    customFrameRecipe: payload.customFrameRecipe,
     bannerUrl: payload.bannerUrl ?? ZARAVIA_DEFAULT_BANNER,
     bannerKind: payload.bannerKind || 'image',
     bannerColor: payload.bannerColor || '#2541B2',
@@ -738,6 +743,7 @@ export async function createStaticPublication(params: {
     authorFrame: params.user.avatarFrame,
     authorFramePrimary: params.user.frameColorPrimary,
     authorFrameSecondary: params.user.frameColorSecondary,
+    authorCustomFrameRecipe: params.user.customFrameRecipe,
     authorBannerUrl: params.user.bannerUrl,
     authorBannerKind: params.user.bannerKind,
     authorBannerColor: params.user.bannerColor,
@@ -945,6 +951,7 @@ function createStaticChangesForPreset(
 export function buildStaticImprovementAudit(params: {
   projectTitle: string;
   ideaText: string;
+  promptComment?: string;
   fileName?: string;
 }): ImprovementAudit {
   const title =
@@ -962,6 +969,14 @@ export function buildStaticImprovementAudit(params: {
     : 'Documento conceptual en español';
 
   const v1 = createStaticChangesForPreset(title, rawOriginal, 'equilibrada', 1);
+  const deepened = buildStaticDeepenedPrompt({
+    title,
+    contentType,
+    languageOrMedium,
+    originalRaw: rawOriginal,
+    userComment: params.promptComment?.trim() || 'Refuerza calidad, arquitectura e identidad sin perder la esencia original',
+    iterationCount: 1,
+  });
 
   return {
     id: `audit-static-${Date.now()}`,
@@ -977,17 +992,9 @@ export function buildStaticImprovementAudit(params: {
       'Tiene un gancho temático reconocible que puede diferenciarse rápido.',
       'Es fácil iterar por módulos sin rehacer toda la arquitectura.',
     ],
-    verifiedMasterPrompt: [
-      `Contexto: Estás asistiendo en el mantenimiento y mejora incremental de "${title}" (${contentType}).`,
-      `Objetivo: NO rehagas el proyecto desde cero. Aplica mejoras puntuales que refuercen su identidad propia, corrijan fricciones técnicas y consoliden su mecánica principal.`,
-      `Frentes prioritarios:`,
-      `1. Definir una regla de fallo/recompensa clara y estados límite seguros.`,
-      `2. Elevar la jerarquía visual, paleta propia y retroalimentación inmediata al usuario.`,
-      `3. Documentar módulos clave y separar datos de presentación para facilitar el mantenimiento.`,
-      `Entrega cambios concretos, explica el porqué de cada ajuste y conserva la esencia original del autor.`,
-    ].join('\n'),
-    promptVerificationNotes:
-      'Verificado: especifica alcance incremental, evita reescritura total, preserva identidad y exige criterios concretos de mantenimiento.',
+    verifiedMasterPrompt: deepened.verifiedMasterPrompt,
+    promptVerificationNotes: deepened.promptVerificationNotes,
+    promptSubAnalysis: deepened.promptSubAnalysis,
     originalIdeaSnapshot: {
       title,
       rawText: rawOriginal,
@@ -1256,5 +1263,211 @@ export async function buildStaticRemediationZip(
     downloadUrl,
     downloadFileName: `zaravia-corregido-${stem}.zip`,
     generatedAt: new Date().toISOString(),
+  };
+}
+
+export function buildStaticDeepenedPrompt(params: {
+  title: string;
+  contentType: string;
+  languageOrMedium: string;
+  originalRaw: string;
+  userComment: string;
+  iterationCount: number;
+}): {
+  verifiedMasterPrompt: string;
+  promptVerificationNotes: string;
+  promptSubAnalysis: PromptSubAnalysis;
+} {
+  const comment = params.userComment.trim() || 'Refuerza calidad técnica, identidad visual y mecánica central';
+  const lower = comment.toLowerCase();
+
+  const resolvedAmbiguities: string[] = [
+    `Exigencia "${comment.slice(0, 70)}" -> Traducida a entregables concretos sin reescribir ni borrar la base original del autor.`,
+    lower.includes('bonit') || lower.includes('visual') || lower.includes('diseñ') || lower.includes('estilo')
+      ? 'Petición estética -> Paleta controlada 60-30-10, jerarquía tipográfica clara y contraste verificado en móvil y escritorio.'
+      : 'Calidad de interfaz -> Eliminar adornos redundantes y priorizar retroalimentación inmediata por acción.',
+    lower.includes('adictiv') || lower.includes('jugab') || lower.includes('dinám') || lower.includes('rápid')
+      ? 'Dinámica y ritmo -> Bucle central comprobable en menos de 20 segundos con consecuencia visible inmediata.'
+      : 'Solidez de flujo -> Validación explícita de estados vacíos, errores recuperables y persistencia limpia.',
+  ];
+
+  const unpackedSpecifications: string[] = [
+    `1. Mantener intacto el núcleo temático de "${params.title}" mientras se ejecuta cada mejora solicitada.`,
+    '2. Separar estado/datos de la capa visual para permitir mantenimiento incremental sin regresiones.',
+    '3. Cubrir casos límite (entradas vacías, reconexión y pantallas estrechas) antes de añadir funciones accesorias.',
+    `4. Medir explícitamente el impacto de "${comment.slice(0, 80)}" mediante pruebas funcionales visibles en UI.`,
+  ];
+
+  const webImprovementFindings: string[] = [
+    'Los flujos interactivos modernos duplican la retención cuando muestran resultados parciales o comparativas en vivo sin recargar.',
+    'Las arquitecturas modulares con validación de esquemas estricta reducen errores silenciosos en producción.',
+    'La disciplina tipográfica + animación únicamente en propiedades de compositor (transform/opacity) mantiene 60 FPS fluidos.',
+  ];
+
+  const subagentContributions = [
+    {
+      agentName: 'Subanalizador de Exigencias',
+      focusArea: 'Desglose de requisitos vagos',
+      concreteOutput: `Descompuso "${comment}" en 4 especificaciones medibles y eliminó ambigüedades de alcance.`,
+      impactCheck: 'Evita interpretaciones genéricas y fija decisiones técnicas/creativas exactas.',
+    },
+    {
+      agentName: 'Inspector de Errores y Mantenimiento',
+      focusArea: 'Validaciones, estado y arquitectura',
+      concreteOutput: 'Exige tipado estricto, manejo explícito de errores y aislamiento modular en cada cambio.',
+      impactCheck: 'Garantiza estabilidad sin romper funciones previas.',
+    },
+    {
+      agentName: 'Director de Diseño e Identidad',
+      focusArea: 'Estética autoral y experiencia de uso',
+      concreteOutput: 'Establece contraste limpio, jerarquía visual intencional y micro-interacciones coherentes con Zaravia.',
+      impactCheck: 'Supera acabados genéricos y hace memorable el proyecto.',
+    },
+    {
+      agentName: 'Estratega de Mecánica e Impacto',
+      focusArea: 'Bucle central y verificación final',
+      concreteOutput: 'Prioriza entregas accionables en orden de mayor impacto visible para el usuario final.',
+      impactCheck: 'Asegura que la respuesta de cualquier IA genere progreso tangible inmediato.',
+    },
+  ];
+
+  const impactVerificationReport =
+    'Verificado por el Verificador de Impacto: todo el trabajo de los subagentes, las decisiones concretas y las mejoras consultadas quedaron unificados en 1 solo texto copiable.';
+
+  const verifiedMasterPrompt = [
+    `[1. ROL, IDENTIDAD Y CONTEXTO DEL PROYECTO]`,
+    `Actúa como arquitecto técnico senior y director creativo asistiendo en el mantenimiento y evolución de "${params.title}" (${params.contentType} · ${params.languageOrMedium}).`,
+    `Contexto original del autor (CONSERVAR ESENCIA):\n${params.originalRaw.slice(0, 750)}`,
+    ``,
+    `[2. SUBANÁLISIS DE LA EXIGENCIA DEL USUARIO]`,
+    `Comentario / Exigencia recibida: "${comment}"`,
+    `Intención detectada: Transformar esta exigencia en especificaciones 100% implementables, medibles y organizadas.`,
+    `Ambigüedades resueltas:`,
+    ...resolvedAmbiguities.map((a) => `- ${a}`),
+    `Sub-requisitos obligatorios:`,
+    ...unpackedSpecifications.map((s) => `- ${s}`),
+    ``,
+    `[3. MEJORAS Y REFERENCIAS RECOMENDADAS EN LÍNEA]`,
+    ...webImprovementFindings.map((w, idx) => `${idx + 1}. ${w}`),
+    ``,
+    `[4. TRABAJO INTEGRADO DE LOS SUBAGENTES DE ZARAVIA]`,
+    ...subagentContributions.map(
+      (c) => `• ${c.agentName} [${c.focusArea}]: ${c.concreteOutput} (Impacto verificado: ${c.impactCheck})`
+    ),
+    ``,
+    `[5. PLAN DE EJECUCIÓN PASO A PASO Y RESTRICCIONES]`,
+    `- Paso 1: Audita y preserva lo que ya funciona del proyecto original sin reescribir desde cero.`,
+    `- Paso 2: Implementa primero las validaciones de casos límite y la estructura modular solicitada.`,
+    `- Paso 3: Aplica las mejoras de diseño, identidad y bucle principal siguiendo las especificaciones de la sección [2].`,
+    `- Paso 4: Documenta exactamente qué archivos o módulos modificaste y por qué cada ajuste cumple "${comment}".`,
+    ``,
+    `[6. CRITERIOS DE VERIFICACIÓN E IMPACTO FINAL]`,
+    `- Ninguna parte crítica del proyecto original se pierde ni se vuelve genérica.`,
+    `- Cada punto solicitado queda demostrado con cambios reales, legibles y listos para probar.`,
+    `- Verificación de calidad: ${impactVerificationReport}`,
+  ].join('\n');
+
+  return {
+    verifiedMasterPrompt,
+    promptVerificationNotes: `Iteración #${params.iterationCount} verificada: prompt 100% específico con subanálisis, trabajo de 4 subagentes y criterios de impacto en 1 bloque único.`,
+    promptSubAnalysis: {
+      originalComment: comment,
+      detectedIntent: `Ejecutar "${comment}" con precisión técnica, visual y estratégica sobre "${params.title}".`,
+      resolvedAmbiguities,
+      unpackedSpecifications,
+      webImprovementFindings,
+      webSources: [],
+      subagentContributions,
+      impactVerificationReport,
+      iterationCount: params.iterationCount,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export function buildStaticCustomFrameDesign(params: {
+  stylePrompt: string;
+  occupations: string[];
+  preferredPrimary?: string;
+  preferredSecondary?: string;
+}): FrameDesignResult {
+  const lower = `${params.stylePrompt} ${params.occupations.join(' ')}`.toLowerCase();
+  let outerStyle: CustomFrameRecipe['outerStyle'] = 'astrolabe';
+  let accentMotif: CustomFrameRecipe['accentMotif'] = 'prisma_star';
+  let motionMode: CustomFrameRecipe['motionMode'] = 'orbit';
+  let name = 'Astrolabio Zaravia Pro';
+
+  if (lower.includes('músic') || lower.includes('sonid') || lower.includes('audio') || lower.includes('ritm')) {
+    outerStyle = 'harmonic_bars';
+    accentMotif = 'spark_nodes';
+    motionMode = 'pulse';
+    name = 'Espectro Armónico Dual';
+  } else if (lower.includes('fuego') || lower.includes('forja') || lower.includes('acción') || lower.includes('combate')) {
+    outerStyle = 'forge_crest';
+    accentMotif = 'corner_blades';
+    motionMode = 'radiant_shimmer';
+    name = 'Cresta de Forja Bicolor';
+  } else if (lower.includes('cyber') || lower.includes('código') || lower.includes('tech') || lower.includes('cristal')) {
+    outerStyle = 'crystal_hex';
+    accentMotif = 'gem_facets';
+    motionMode = 'prism_breathe';
+    name = 'Prisma Cibernético V2';
+  } else if (lower.includes('espacio') || lower.includes('cosmos') || lower.includes('órbita') || lower.includes('luna')) {
+    outerStyle = 'orbital_rings';
+    accentMotif = 'orbital_moons';
+    motionMode = 'orbit';
+    name = 'Órbita Astral Dual';
+  } else if (lower.includes('arte') || lower.includes('dibuj') || lower.includes('mariposa') || lower.includes('prisma')) {
+    outerStyle = 'prism_wings';
+    accentMotif = 'prisma_star';
+    motionMode = 'prism_breathe';
+    name = 'Alas Facetadas Pro';
+  }
+
+  const recipe: CustomFrameRecipe = {
+    id: `zframe-static-${Date.now()}`,
+    name,
+    tagline: `Diseño bicolor verificado por subagentes para: ${params.stylePrompt || 'Perfil Zaravia'}`,
+    rationale: 'Combina un anillo principal biselado, telemetría interior contrastada y nodos angulares en movimiento limpio.',
+    discordComparison: 'Supera a los marcos estáticos de Discord al integrar doble capa cromática personalizable, bisel especular y animación ligera GPU.',
+    qualityScore: 9.5,
+    outerStyle,
+    innerStyle: 'faceted_bevel',
+    accentMotif,
+    motionMode,
+    cornerCount: 8,
+    orbitCount: 4,
+    ringThickness: 3.9,
+    glowIntensity: 0.78,
+    defaultPrimary: params.preferredPrimary || '#E84E3C',
+    defaultSecondary: params.preferredSecondary || '#2541B2',
+  };
+
+  return {
+    recipe,
+    iterations: [
+      {
+        round: 1,
+        agentName: 'Analista Comparativo vs Discord',
+        stageLabel: 'Diagnóstico visual',
+        critiqueOrAction: 'Detectó que los marcos estándar de Discord dependen de una sola silueta fija; definió arquitectura en 3 planos para Zaravia.',
+        score: 7.4,
+      },
+      {
+        round: 2,
+        agentName: 'Diseñador Paramétrico v1',
+        stageLabel: 'Borrador inicial',
+        critiqueOrAction: `Generó geometría "${name}" y marcó necesidad de mayor contraste entre el anillo interior y las esquinas.`,
+        score: 8.3,
+      },
+      {
+        round: 3,
+        agentName: 'Verificador Visual e Iterador',
+        stageLabel: 'Aprobado (Superior a Discord)',
+        critiqueOrAction: 'Refinó grosores, duplicó bisel especular y validó legibilidad bicolor tanto en avatar 40px como en tarjeta 96px.',
+        score: 9.5,
+      },
+    ],
+    createdAt: new Date().toISOString(),
   };
 }

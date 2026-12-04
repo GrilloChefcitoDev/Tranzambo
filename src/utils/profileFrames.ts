@@ -1,4 +1,10 @@
-import type { AuthorIdentity, AvatarFrameId, BannerKind, MediaAdjust } from '../types';
+import type {
+  AuthorIdentity,
+  AvatarFrameId,
+  BannerKind,
+  CustomFrameRecipe,
+  MediaAdjust,
+} from '../types';
 
 export const ZARAVIA_DEFAULT_AVATAR = '/src/assets/images/zaravia_studio_avatar_1796354241600.jpg';
 export const ZARAVIA_DEFAULT_BANNER = '/src/assets/images/zaravia_studio_banner_1796354242554.jpg';
@@ -250,6 +256,76 @@ export function isValidSafeMediaUrl(url: string | undefined): boolean {
   );
 }
 
+export function sanitizeCustomFrameRecipe(raw: unknown): CustomFrameRecipe | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const validOuter = new Set([
+    'astrolabe',
+    'prism_wings',
+    'orbital_rings',
+    'forge_crest',
+    'crystal_hex',
+    'laurel_crown',
+    'harmonic_bars',
+  ]);
+  const validInner = new Set([
+    'gradient_seal',
+    'faceted_bevel',
+    'dashed_telemetry',
+    'double_trim',
+  ]);
+  const validMotif = new Set([
+    'prisma_star',
+    'gem_facets',
+    'orbital_moons',
+    'spark_nodes',
+    'corner_blades',
+  ]);
+  const validMotion = new Set(['orbit', 'prism_breathe', 'pulse', 'radiant_shimmer']);
+
+  if (!validOuter.has(String(obj.outerStyle))) return undefined;
+
+  return {
+    id: typeof obj.id === 'string' && obj.id ? obj.id.slice(0, 60) : 'custom-frame',
+    name: typeof obj.name === 'string' && obj.name ? obj.name.slice(0, 60) : 'Marco Zaravia Pro',
+    tagline: typeof obj.tagline === 'string' ? obj.tagline.slice(0, 140) : 'Diseño bicolor verificado',
+    rationale: typeof obj.rationale === 'string' ? obj.rationale.slice(0, 320) : '',
+    discordComparison: typeof obj.discordComparison === 'string' ? obj.discordComparison.slice(0, 320) : '',
+    qualityScore:
+      typeof obj.qualityScore === 'number' && Number.isFinite(obj.qualityScore)
+        ? Math.min(10, Math.max(7, Number(obj.qualityScore.toFixed(1))))
+        : 9.4,
+    outerStyle: obj.outerStyle as CustomFrameRecipe['outerStyle'],
+    innerStyle: (validInner.has(String(obj.innerStyle))
+      ? obj.innerStyle
+      : 'gradient_seal') as CustomFrameRecipe['innerStyle'],
+    accentMotif: (validMotif.has(String(obj.accentMotif))
+      ? obj.accentMotif
+      : 'prisma_star') as CustomFrameRecipe['accentMotif'],
+    motionMode: (validMotion.has(String(obj.motionMode))
+      ? obj.motionMode
+      : 'orbit') as CustomFrameRecipe['motionMode'],
+    cornerCount:
+      typeof obj.cornerCount === 'number'
+        ? Math.min(12, Math.max(4, Math.round(obj.cornerCount)))
+        : 6,
+    orbitCount:
+      typeof obj.orbitCount === 'number'
+        ? Math.min(8, Math.max(2, Math.round(obj.orbitCount)))
+        : 4,
+    ringThickness:
+      typeof obj.ringThickness === 'number'
+        ? Math.min(6, Math.max(2.2, Number(obj.ringThickness.toFixed(1))))
+        : 3.8,
+    glowIntensity:
+      typeof obj.glowIntensity === 'number'
+        ? Math.min(1, Math.max(0.2, Number(obj.glowIntensity.toFixed(2))))
+        : 0.75,
+    defaultPrimary: isValidHexColor(String(obj.defaultPrimary)) ? String(obj.defaultPrimary) : '#E84E3C',
+    defaultSecondary: isValidHexColor(String(obj.defaultSecondary)) ? String(obj.defaultSecondary) : '#2541B2',
+  };
+}
+
 export function normalizeAuthorFromPub(pub: {
   authorId: string;
   authorName: string;
@@ -260,6 +336,7 @@ export function normalizeAuthorFromPub(pub: {
   authorFrame?: AvatarFrameId;
   authorFramePrimary?: string;
   authorFrameSecondary?: string;
+  authorCustomFrameRecipe?: CustomFrameRecipe;
   authorBannerUrl?: string;
   authorBannerKind?: BannerKind;
   authorBannerColor?: string;
@@ -284,6 +361,7 @@ export function normalizeAuthorFromPub(pub: {
     avatarFrame: normalizeFrameId(pub.authorFrame || ZARAVIA_RESIDENT_STUDIO.avatarFrame),
     frameColorPrimary: pub.authorFramePrimary || ZARAVIA_RESIDENT_STUDIO.frameColorPrimary,
     frameColorSecondary: pub.authorFrameSecondary || ZARAVIA_RESIDENT_STUDIO.frameColorSecondary,
+    customFrameRecipe: sanitizeCustomFrameRecipe(pub.authorCustomFrameRecipe),
     bannerUrl: pub.authorBannerUrl || ZARAVIA_RESIDENT_STUDIO.bannerUrl,
     bannerKind: pub.authorBannerKind || ZARAVIA_RESIDENT_STUDIO.bannerKind,
     bannerColor: pub.authorBannerColor || ZARAVIA_RESIDENT_STUDIO.bannerColor,

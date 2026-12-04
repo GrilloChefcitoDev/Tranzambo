@@ -8,10 +8,20 @@ import {
   Plus,
   RotateCcw,
   Sliders,
+  Sparkles,
   X,
   ZoomIn,
 } from 'lucide-react';
-import type { AgeGroup, AvatarFrameId, BannerKind, MediaAdjust, UserProfile } from '../types';
+import type {
+  AgeGroup,
+  AvatarFrameId,
+  BannerKind,
+  CustomFrameRecipe,
+  FrameDesignResult,
+  FrameSubagentIteration,
+  MediaAdjust,
+  UserProfile,
+} from '../types';
 import {
   AVATAR_FRAMES,
   BANNER_COLOR_PRESETS,
@@ -28,6 +38,7 @@ import {
   ZARAVIA_DEFAULT_BANNER,
 } from '../utils/profileFrames';
 import {
+  buildStaticCustomFrameDesign,
   fileToCompactDataUrl,
   isNonJsonApiResponse,
   isStaticPagesHost,
@@ -128,6 +139,13 @@ export function AuthModal({
   );
   const [frameColorPrimary, setFrameColorPrimary] = useState(initialColors.primary);
   const [frameColorSecondary, setFrameColorSecondary] = useState(initialColors.secondary);
+  const [customFrameRecipe, setCustomFrameRecipe] = useState<CustomFrameRecipe | undefined>(
+    user?.customFrameRecipe
+  );
+  const [frameStylePrompt, setFrameStylePrompt] = useState('');
+  const [designingFrame, setDesigningFrame] = useState(false);
+  const [frameDesignError, setFrameDesignError] = useState('');
+  const [frameIterations, setFrameIterations] = useState<FrameSubagentIteration[]>([]);
 
   const [bannerUrl, setBannerUrl] = useState(user?.bannerUrl ?? ZARAVIA_DEFAULT_BANNER);
   const [bannerKind, setBannerKind] = useState<BannerKind>(user?.bannerKind ?? 'image');
@@ -147,6 +165,7 @@ export function AuthModal({
       setError('');
       setSuccessMsg('');
       setPassword('');
+      setFrameDesignError('');
       if (user) {
         const parsedRoles =
           user.occupations && user.occupations.length > 0
@@ -166,6 +185,7 @@ export function AuthModal({
         const c = resolveFrameColors(normFrame, user.frameColorPrimary, user.frameColorSecondary);
         setFrameColorPrimary(c.primary);
         setFrameColorSecondary(c.secondary);
+        setCustomFrameRecipe(user.customFrameRecipe);
         setBannerUrl(user.bannerUrl ?? ZARAVIA_DEFAULT_BANNER);
         setBannerKind(user.bannerKind || 'image');
         setBannerColor(user.bannerColor || '#2541B2');
@@ -179,6 +199,8 @@ export function AuthModal({
         const c = resolveFrameColors('doble_corona');
         setFrameColorPrimary(c.primary);
         setFrameColorSecondary(c.secondary);
+        setCustomFrameRecipe(undefined);
+        setFrameIterations([]);
         setBannerUrl(ZARAVIA_DEFAULT_BANNER);
         setBannerKind('image');
         setBannerColor('#2541B2');
@@ -210,9 +232,80 @@ export function AuthModal({
 
   function handleSelectFrame(nextId: AvatarFrameId) {
     setAvatarFrame(nextId);
+    setCustomFrameRecipe(undefined);
     const def = getFrameDefinition(nextId);
     setFrameColorPrimary(def.defaultPrimary);
     setFrameColorSecondary(def.defaultSecondary);
+  }
+
+  async function handleDesignCustomFrameWithSubagents() {
+    if (designingFrame) return;
+    setFrameDesignError('');
+    setDesigningFrame(true);
+    const styleInput =
+      frameStylePrompt.trim() ||
+      (selectedRoles.length > 0
+        ? `Marco dual futurista para ${selectedRoles.join(', ')}`
+        : 'Marco bicolor luminoso de estudio creativo superior a Discord');
+
+    try {
+      if (isStaticPagesHost()) {
+        await new Promise((r) => setTimeout(r, 420));
+        const design = buildStaticCustomFrameDesign({
+          stylePrompt: styleInput,
+          occupations: selectedRoles,
+          preferredPrimary: frameColorPrimary,
+          preferredSecondary: frameColorSecondary,
+        });
+        setCustomFrameRecipe(design.recipe);
+        setFrameIterations(design.iterations);
+        setFrameColorPrimary(design.recipe.defaultPrimary);
+        setFrameColorSecondary(design.recipe.defaultSecondary);
+        return;
+      }
+
+      const res = await fetch('/api/frames/design', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stylePrompt: styleInput,
+          occupations: selectedRoles,
+          username,
+          preferredPrimary: frameColorPrimary,
+          preferredSecondary: frameColorSecondary,
+        }),
+      });
+
+      if (isNonJsonApiResponse(res)) {
+        const design = buildStaticCustomFrameDesign({
+          stylePrompt: styleInput,
+          occupations: selectedRoles,
+          preferredPrimary: frameColorPrimary,
+          preferredSecondary: frameColorSecondary,
+        });
+        setCustomFrameRecipe(design.recipe);
+        setFrameIterations(design.iterations);
+        setFrameColorPrimary(design.recipe.defaultPrimary);
+        setFrameColorSecondary(design.recipe.defaultSecondary);
+        return;
+      }
+
+      const data = (await res.json()) as FrameDesignResult & { error?: string };
+      if (!res.ok || !data.recipe) {
+        throw new Error(data.error || 'No se pudo diseñar el marco con los subagentes.');
+      }
+
+      setCustomFrameRecipe(data.recipe);
+      setFrameIterations(data.iterations ?? []);
+      setFrameColorPrimary(data.recipe.defaultPrimary);
+      setFrameColorSecondary(data.recipe.defaultSecondary);
+    } catch (err) {
+      setFrameDesignError(
+        err instanceof Error ? err.message : 'Error al iterar el marco con subagentes.'
+      );
+    } finally {
+      setDesigningFrame(false);
+    }
   }
 
   async function handleMediaUpload(
@@ -315,6 +408,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -343,6 +437,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe: customFrameRecipe ?? null,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -362,6 +457,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -415,6 +511,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -441,6 +538,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -462,6 +560,7 @@ export function AuthModal({
             avatarFrame,
             frameColorPrimary,
             frameColorSecondary,
+            customFrameRecipe,
             bannerUrl,
             bannerKind,
             bannerColor,
@@ -553,7 +652,13 @@ export function AuthModal({
           <div className="mb-6 rounded-2xl overflow-hidden border border-[#E2E6F0] bg-[#F6F7FB]">
             <div
               className="relative h-36 sm:h-40 w-full overflow-hidden"
-              style={{ backgroundColor: bannerColor || '#2541B2' }}
+              style={{
+                backgroundColor: bannerColor || '#2541B2',
+                backgroundImage:
+                  bannerKind === 'color'
+                    ? `radial-gradient(circle at 20% 20%, rgba(255,255,255,0.22), transparent 55%), linear-gradient(135deg, ${bannerColor || '#2541B2'} 0%, #121629 100%)`
+                    : undefined,
+              }}
             >
               {bannerKind === 'video' && resolvedBanner ? (
                 <video
@@ -609,6 +714,7 @@ export function AuthModal({
                     frame={avatarFrame}
                     frameColorPrimary={frameColorPrimary}
                     frameColorSecondary={frameColorSecondary}
+                    customFrameRecipe={customFrameRecipe}
                     avatarAdjust={avatarAdjust}
                     size="xl"
                   />
@@ -769,7 +875,7 @@ export function AuthModal({
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       {AVATAR_FRAMES.map((fr) => {
-                        const active = avatarFrame === fr.id;
+                        const active = !customFrameRecipe && avatarFrame === fr.id;
                         return (
                           <button
                             key={fr.id}
@@ -798,15 +904,89 @@ export function AuthModal({
                       })}
                     </div>
 
-                    <p className="text-xs text-[#475069]">{activeFrameDef.tagline}</p>
+                    <p className="text-xs text-[#475069]">
+                      {customFrameRecipe
+                        ? `${customFrameRecipe.name} (${customFrameRecipe.qualityScore}/10) — ${customFrameRecipe.discordComparison}`
+                        : activeFrameDef.tagline}
+                    </p>
+
+                    {/* Iterative Discord-Surpassing Frame Subagent Studio */}
+                    <div className="bg-white border border-[#2541B2]/35 rounded-xl p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-[#2541B2] inline-flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-[#E84E3C]" />
+                            Subagentes de Diseño y Verificación de Marcos (Superiores a Discord)
+                          </p>
+                          <p className="text-[11px] text-[#475069] mt-0.5">
+                            Analizan marcos estándar de Discord, diseñan una geometría dual única y la iteran hasta superar 9/10 en atractivo y contraste.
+                          </p>
+                        </div>
+                        {customFrameRecipe && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomFrameRecipe(undefined)}
+                            className="text-[11px] font-semibold text-[#E84E3C] hover:underline cursor-pointer"
+                          >
+                            Volver a marco base
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={frameStylePrompt}
+                          onChange={(e) => setFrameStylePrompt(e.target.value)}
+                          placeholder="Describe tu vibra ideal (ej. astrolabio solar, cristal cyber, alas de ópera)..."
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#F6F7FB] border border-[#E2E6F0] text-xs text-[#121629]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleDesignCustomFrameWithSubagents}
+                          disabled={designingFrame}
+                          className="px-3.5 py-2 bg-[#121629] hover:bg-[#1E2440] disabled:opacity-60 text-white text-xs font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          <Sparkles className={`w-3.5 h-3.5 text-[#E89B26] ${designingFrame ? 'animate-spin' : ''}`} />
+                          {designingFrame ? 'Iterando con subagentes...' : 'Diseñar y verificar marco IA'}
+                        </button>
+                      </div>
+
+                      {frameDesignError && (
+                        <p className="text-xs text-rose-700">{frameDesignError}</p>
+                      )}
+
+                      {frameIterations.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                          {frameIterations.map((it) => (
+                            <div
+                              key={it.round}
+                              className="p-2.5 rounded-lg bg-[#F6F7FB] border border-[#E2E6F0] space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-bold text-[#121629] truncate">
+                                  R{it.round} · {it.agentName}
+                                </span>
+                                <span className="font-mono-tabular text-[11px] font-bold text-[#0F8B7D]">
+                                  {it.score.toFixed(1)}/10
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#475069] leading-snug">
+                                {it.critiqueOrAction}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
                     {/* Dual Color Controls for Frame (e.g. outer ring + inner ring / wing + core) */}
-                    {activeFrameDef.supportsDualColor && (
+                    {(customFrameRecipe || activeFrameDef.supportsDualColor) && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#E2E6F0]">
                         <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-[#121629]">
-                              {activeFrameDef.dualColorLabelPrimary}
+                              {customFrameRecipe ? 'Color primario del marco' : activeFrameDef.dualColorLabelPrimary}
                             </span>
                             <input
                               type="color"
@@ -837,7 +1017,7 @@ export function AuthModal({
                         <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-[#121629]">
-                              {activeFrameDef.dualColorLabelSecondary}
+                              {customFrameRecipe ? 'Color secundario del marco' : activeFrameDef.dualColorLabelSecondary}
                             </span>
                             <div className="flex items-center gap-2">
                               <button
@@ -981,7 +1161,7 @@ export function AuthModal({
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#121629]">
-                        Color sólido o ilustración de banner
+                        Configuración de tipo, color y ajuste de banner
                       </span>
                       <div className="flex items-center gap-3">
                         <button
@@ -1006,30 +1186,90 @@ export function AuthModal({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {BANNER_COLOR_PRESETS.map((preset) => (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => {
-                            setBannerColor(preset.value);
-                            setBannerKind('color');
-                            setBannerUrl('');
-                          }}
-                          title={preset.label}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer inline-flex items-center gap-1.5 ${
-                            bannerKind === 'color' && bannerColor === preset.value
-                              ? 'bg-[#121629] text-white border-[#121629]'
-                              : 'bg-white text-[#475069] border-[#E2E6F0]'
-                          }`}
-                        >
-                          <span
-                            className="w-3 h-3 rounded-full"
-                            style={{ backgroundColor: preset.value }}
+                    {/* Explicit Banner Type Switcher */}
+                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-white border border-[#E2E6F0] rounded-xl">
+                      {(
+                        [
+                          { id: 'color', label: 'Color sólido' },
+                          { id: 'image', label: 'Imagen / Ilustración' },
+                          { id: 'gif', label: 'GIF / Video animado' },
+                        ] as const
+                      ).map((opt) => {
+                        const isActive =
+                          opt.id === 'gif'
+                            ? bannerKind === 'gif' || bannerKind === 'video'
+                            : bannerKind === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              if (opt.id === 'color') {
+                                setBannerKind('color');
+                              } else if (opt.id === 'image') {
+                                setBannerKind('image');
+                                if (!bannerUrl) setBannerUrl(ZARAVIA_DEFAULT_BANNER);
+                              } else {
+                                setBannerKind(bannerKind === 'video' ? 'video' : 'gif');
+                                if (!bannerUrl) setBannerUrl(ZARAVIA_DEFAULT_BANNER);
+                              }
+                            }}
+                            className={`py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[#121629] text-white'
+                                : 'text-[#475069] hover:text-[#121629]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Banner Color Picker + Presets */}
+                    <div className="bg-white p-3.5 rounded-xl border border-[#E2E6F0] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#121629]">
+                          Color del banner y fondo de encuadre
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-tabular text-[11px] text-[#475069]">
+                            {bannerColor.toUpperCase()}
+                          </span>
+                          <input
+                            type="color"
+                            aria-label="Color personalizado del banner"
+                            value={bannerColor}
+                            onChange={(e) => setBannerColor(e.target.value)}
+                            className="w-7 h-6 rounded border border-[#CBD2E6] cursor-pointer"
                           />
-                          {preset.label}
-                        </button>
-                      ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {BANNER_COLOR_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setBannerColor(preset.value);
+                              setBannerKind('color');
+                            }}
+                            title={preset.label}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer inline-flex items-center gap-1.5 ${
+                              bannerKind === 'color' && bannerColor.toLowerCase() === preset.value.toLowerCase()
+                                ? 'bg-[#121629] text-white border-[#121629]'
+                                : 'bg-[#F6F7FB] text-[#475069] border-[#E2E6F0]'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full"
+                              style={{ backgroundColor: preset.value }}
+                            />
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {bannerKind !== 'color' && (
@@ -1118,7 +1358,7 @@ export function AuthModal({
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label className="text-sm font-semibold text-[#121629]" htmlFor="auth-occupation">
-                    Labores, oficios o estudios (puedes elegir más de uno)
+                    Labores, oficios o estudios múltiples (separados por comas)
                   </label>
                   {selectedRoles.length > 0 && (
                     <span className="text-xs font-semibold text-[#0F8B7D]">
@@ -1133,13 +1373,30 @@ export function AuthModal({
                   required
                   value={occupationInput}
                   onChange={(e) => handleOccupationInputChange(e.target.value)}
-                  placeholder='Ej. "Ilustrador", "Programador web" o toca varias opciones abajo'
+                  placeholder="Ej. Ilustrador, Programador web, Músico"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629]"
                 />
 
                 <p className="text-xs text-[#475069] mt-1.5 leading-relaxed">
-                  ¿Tienes más de una labor? Haz clic en todas las opciones que quieras sumar abajo, o escríbelas separadas por coma (,) o entre comillas (&quot;Ilustrador&quot;, &quot;Músico&quot;) para combinar varios oficios a la vez.
+                  <strong>Selección múltiple:</strong> puedes escribir tantas ocupaciones o áreas de estudio como tengas separadas por comas (ej. <em>Ilustrador, Programador web, Músico</em>) o hacer clic en varias sugerencias abajo para sumarlas automáticamente. Así Zaravia adapta la ruleta y muestra todos tus roles en tu tarjeta.
                 </p>
+
+                {selectedRoles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {selectedRoles.map((role) => (
+                      <button
+                        key={`sel-${role}`}
+                        type="button"
+                        onClick={() => handleToggleOccupationSuggestion(role)}
+                        title={`Quitar "${role}"`}
+                        className="text-xs px-2.5 py-1 rounded-lg font-semibold bg-[#EEF2FF] text-[#2541B2] border border-[#2541B2]/25 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <span>{role}</span>
+                        <X className="w-3 h-3" />
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {OCCUPATION_SUGGESTIONS.map((item) => {

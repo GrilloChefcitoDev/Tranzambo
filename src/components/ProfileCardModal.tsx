@@ -40,7 +40,13 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
         {/* Adjustable Discord-surpassing Banner Area */}
         <div
           className="relative h-40 w-full overflow-hidden"
-          style={{ backgroundColor: profile.bannerColor || '#2541B2' }}
+          style={{
+            backgroundColor: profile.bannerColor || '#2541B2',
+            backgroundImage:
+              profile.bannerKind === 'color'
+                ? `radial-gradient(circle at 20% 20%, rgba(255,255,255,0.22), transparent 55%), linear-gradient(135deg, ${profile.bannerColor || '#2541B2'} 0%, #121629 100%)`
+                : undefined,
+          }}
         >
           {profile.bannerKind === 'video' && resolvedBanner ? (
             <video
@@ -98,6 +104,7 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
                 frame={profile.avatarFrame}
                 frameColorPrimary={profile.frameColorPrimary}
                 frameColorSecondary={profile.frameColorSecondary}
+                customFrameRecipe={profile.customFrameRecipe}
                 avatarAdjust={profile.avatarAdjust}
                 size="xl"
               />
@@ -115,6 +122,12 @@ export function ProfileCardModal({ profile, onClose }: ProfileCardModalProps) {
           <p className="text-sm font-semibold text-[#2541B2] mt-0.5">
             {roles.length > 0 ? roles.join(' · ') : profile.occupation}
           </p>
+
+          {profile.customFrameRecipe && (
+            <p className="text-xs text-[#0F8B7D] font-semibold mt-1">
+              Marco verificado: {profile.customFrameRecipe.name} ({profile.customFrameRecipe.qualityScore}/10)
+            </p>
+          )}
 
           {profile.customStatus && (
             <p className="mt-3 px-3.5 py-2 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-xs font-medium text-[#121629]">

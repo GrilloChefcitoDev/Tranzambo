@@ -527,6 +527,7 @@ export function CommunitySection({
                     frame={previewFrame}
                     frameColorPrimary={previewPrimary}
                     frameColorSecondary={previewSecondary}
+                    customFrameRecipe={user?.customFrameRecipe}
                     avatarAdjust={previewAdjust}
                     size="md"
                   />
@@ -731,6 +732,7 @@ export function CommunitySection({
                             frame={authorProfile.avatarFrame}
                             frameColorPrimary={authorProfile.frameColorPrimary}
                             frameColorSecondary={authorProfile.frameColorSecondary}
+                            customFrameRecipe={authorProfile.customFrameRecipe}
                             avatarAdjust={authorProfile.avatarAdjust}
                             size="md"
                           />

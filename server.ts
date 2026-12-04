@@ -14,10 +14,12 @@ import {
 } from './server/auth.ts';
 import { readDb, toPublicAudit, toPublicUser, writeDb, type StoredImprovementAudit } from './server/db.ts';
 import { generateMultiAgentRoulette, QuotaOrAuthError } from './server/agents.ts';
+import { designVerifiedFrameWithSubagents } from './server/frameAgents.ts';
 import {
   analyzeWithSubagents,
   applyCorrectionsToUploadedFile,
   generateFindingDeepDive,
+  refineMasterPromptWithComment,
   reformulateImprovementVersion,
   synthesizeCustomVersion,
 } from './server/improver.ts';
@@ -28,6 +30,7 @@ import {
   normalizeFrameId,
   parseMultiOccupations,
   resolveFrameColors,
+  sanitizeCustomFrameRecipe,
   ZARAVIA_DEFAULT_AVATAR,
   ZARAVIA_DEFAULT_BANNER,
 } from './src/utils/profileFrames.ts';
@@ -180,6 +183,7 @@ async function startServer() {
       avatarFrame,
       frameColorPrimary,
       frameColorSecondary,
+      customFrameRecipe,
       bannerUrl,
       bannerKind,
       bannerColor,
@@ -239,6 +243,7 @@ async function startServer() {
       avatarFrame: validFrame,
       frameColorPrimary: colors.primary,
       frameColorSecondary: colors.secondary,
+      customFrameRecipe: sanitizeCustomFrameRecipe(customFrameRecipe),
       bannerUrl:
         typeof bannerUrl === 'string' && (bannerUrl === '' || isValidSafeMediaUrl(bannerUrl))
           ? bannerUrl.trim()
@@ -354,6 +359,7 @@ async function startServer() {
       avatarFrame,
       frameColorPrimary,
       frameColorSecondary,
+      customFrameRecipe,
       bannerUrl,
       bannerKind,
       bannerColor,
@@ -400,6 +406,14 @@ async function startServer() {
     }
     if (isValidHexColor(frameColorSecondary)) {
       current.frameColorSecondary = frameColorSecondary.trim();
+    }
+    if (customFrameRecipe === null) {
+      current.customFrameRecipe = undefined;
+    } else if (customFrameRecipe && typeof customFrameRecipe === 'object') {
+      const sanitizedRecipe = sanitizeCustomFrameRecipe(customFrameRecipe);
+      if (sanitizedRecipe) {
+        current.customFrameRecipe = sanitizedRecipe;
+      }
     }
     if (VALID_BANNER_KINDS.has(bannerKind)) {
       current.bannerKind = bannerKind;
@@ -478,6 +492,8 @@ async function startServer() {
       try {
         const ideaText = typeof req.body?.ideaText === 'string' ? req.body.ideaText : '';
         const projectTitle = typeof req.body?.projectTitle === 'string' ? req.body.projectTitle : '';
+        const promptComment =
+          typeof req.body?.promptComment === 'string' ? req.body.promptComment : '';
         const filePayload = req.file
           ? {
               buffer: req.file.buffer,
@@ -490,6 +506,7 @@ async function startServer() {
         const audit = await analyzeWithSubagents({
           projectTitle,
           ideaText,
+          promptComment,
           file: filePayload,
         });
 
@@ -563,6 +580,85 @@ async function startServer() {
       }
       const message = err instanceof Error ? err.message : 'No se pudo reformular la propuesta.';
       console.error('Improver reformulate error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Sub-analyze User Comment / Vague Demand + Live Web Search + Rebuild Single-Block Verified Prompt
+  app.post('/api/improve/:auditId/refine-prompt', async (req, res) => {
+    try {
+      const { auditId } = req.params;
+      const userComment =
+        typeof req.body?.userComment === 'string' ? req.body.userComment.trim().slice(0, 1200) : '';
+      if (!userComment || userComment.length < 3) {
+        res.status(400).json({
+          error: 'Escribe un comentario o exigencia (aunque sea breve o vaga) para subanalizarla.',
+        });
+        return;
+      }
+
+      const db = readDb();
+      const audit = db.improvementAudits.find((a) => a.id === auditId);
+      if (!audit) {
+        res.status(404).json({ error: 'Análisis no encontrado.' });
+        return;
+      }
+
+      const refined = await refineMasterPromptWithComment({
+        audit: toPublicAudit(audit),
+        userComment,
+      });
+
+      audit.verifiedMasterPrompt = refined.verifiedMasterPrompt;
+      audit.promptVerificationNotes = refined.promptVerificationNotes;
+      audit.promptSubAnalysis = refined.promptSubAnalysis;
+      writeDb(db);
+
+      res.json({ audit: toPublicAudit(audit) });
+    } catch (err) {
+      if (err instanceof QuotaOrAuthError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : 'No se pudo profundizar el prompt maestro.';
+      console.error('Refine prompt error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Iterative Discord-Surpassing Avatar Frame Subagent Designer
+  app.post('/api/frames/design', async (req, res) => {
+    try {
+      const stylePrompt =
+        typeof req.body?.stylePrompt === 'string' ? req.body.stylePrompt.trim().slice(0, 260) : '';
+      const occupations = Array.isArray(req.body?.occupations)
+        ? req.body.occupations.map((o: unknown) => String(o).trim()).filter(Boolean).slice(0, 6)
+        : [];
+      const username =
+        typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 40) : '';
+      const preferredPrimary =
+        typeof req.body?.preferredPrimary === 'string' ? req.body.preferredPrimary.trim() : undefined;
+      const preferredSecondary =
+        typeof req.body?.preferredSecondary === 'string' ? req.body.preferredSecondary.trim() : undefined;
+
+      const design = await designVerifiedFrameWithSubagents({
+        stylePrompt: stylePrompt || 'Marco dual moderno superior a Discord',
+        occupations,
+        username,
+        preferredPrimary,
+        preferredSecondary,
+      });
+
+      res.json(design);
+    } catch (err) {
+      if (err instanceof QuotaOrAuthError) {
+        res.status(err.statusCode).json({ error: err.message });
+        return;
+      }
+      const message =
+        err instanceof Error ? err.message : 'No se pudo diseñar el marco con los subagentes.';
+      console.error('Frame subagent design error:', message);
       res.status(500).json({ error: message });
     }
   });
@@ -871,6 +967,7 @@ async function startServer() {
         authorFrame: publicU.avatarFrame,
         authorFramePrimary: publicU.frameColorPrimary,
         authorFrameSecondary: publicU.frameColorSecondary,
+        authorCustomFrameRecipe: publicU.customFrameRecipe,
         authorBannerUrl: publicU.bannerUrl,
         authorBannerKind: publicU.bannerKind,
         authorBannerColor: publicU.bannerColor,

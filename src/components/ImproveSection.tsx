@@ -12,6 +12,8 @@ import {
   Globe,
   Layers,
   RefreshCw,
+  Search,
+  Send,
   ShieldCheck,
   Sparkles,
   SlidersHorizontal,
@@ -28,10 +30,12 @@ import type {
   ImprovedVersionSnapshot,
   ImprovementAudit,
   ImprovementFinding,
+  PromptSubAnalysis,
   ReformulatePreset,
 } from '../types';
 import {
   buildStaticCustomIdeaVersion,
+  buildStaticDeepenedPrompt,
   buildStaticFindingDeepDive,
   buildStaticImprovementAudit,
   buildStaticReformulatedVersion,
@@ -121,6 +125,7 @@ function mergeAudits(serverAudits: ImprovementAudit[], localAudits: ImprovementA
       versions: (srv.versions?.length ? srv.versions : loc.versions) ?? [],
       customVersions: (srv.customVersions?.length ? srv.customVersions : loc.customVersions) ?? [],
       originalIdeaSnapshot: srv.originalIdeaSnapshot || loc.originalIdeaSnapshot,
+      promptSubAnalysis: srv.promptSubAnalysis || loc.promptSubAnalysis,
       findings: mergedFindings,
     });
   }
@@ -147,6 +152,7 @@ export function ImproveSection({
 
   const [projectTitle, setProjectTitle] = useState('');
   const [ideaText, setIdeaText] = useState('');
+  const [promptComment, setPromptComment] = useState('');
   const [projectFile, setProjectFile] = useState<File | null>(null);
   const [scanning, setScanning] = useState(false);
   const [activeAgentIdx, setActiveAgentIdx] = useState(0);
@@ -154,6 +160,12 @@ export function ImproveSection({
 
   const [applyingFixesId, setApplyingFixesId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState('');
+
+  // Prompt Sub-Analysis & Refinement State
+  const [promptRefineComment, setPromptRefineComment] = useState('');
+  const [refiningPrompt, setRefiningPrompt] = useState(false);
+  const [refinePromptError, setRefinePromptError] = useState('');
+  const [showSubAnalysisDetails, setShowSubAnalysisDetails] = useState(true);
 
   // Comparison & Version Selection State
   const [activeVersionNum, setActiveVersionNum] = useState<number>(1);
@@ -309,6 +321,7 @@ export function ImproveSection({
 
     setScanError('');
     setApplyError('');
+    setRefinePromptError('');
     setReformulateError('');
     setCustomVersionError('');
     setScanning(true);
@@ -316,12 +329,14 @@ export function ImproveSection({
 
     try {
       const fileForStatic = projectFile;
+      const trimmedPromptComment = promptComment.trim();
 
       if (isStaticPagesHost()) {
         await new Promise((r) => setTimeout(r, 600));
         const fallbackAudit = buildStaticImprovementAudit({
           projectTitle,
           ideaText,
+          promptComment: trimmedPromptComment || undefined,
           fileName: projectFile?.name,
         });
         if (fileForStatic) {
@@ -332,6 +347,7 @@ export function ImproveSection({
         setSelectedAuditId(fallbackAudit.id);
         setActiveVersionNum(1);
         setProjectFile(null);
+        setPromptComment('');
         onClearPrefilledIdea();
         return;
       }
@@ -339,6 +355,9 @@ export function ImproveSection({
       const formData = new FormData();
       formData.append('projectTitle', projectTitle);
       formData.append('ideaText', ideaText);
+      if (trimmedPromptComment) {
+        formData.append('promptComment', trimmedPromptComment);
+      }
       if (projectFile) {
         formData.append('projectFile', projectFile);
       }
@@ -352,6 +371,7 @@ export function ImproveSection({
         const fallbackAudit = buildStaticImprovementAudit({
           projectTitle,
           ideaText,
+          promptComment: trimmedPromptComment || undefined,
           fileName: projectFile?.name,
         });
         if (fileForStatic) {
@@ -362,6 +382,7 @@ export function ImproveSection({
         setSelectedAuditId(fallbackAudit.id);
         setActiveVersionNum(1);
         setProjectFile(null);
+        setPromptComment('');
         onClearPrefilledIdea();
         return;
       }
@@ -379,11 +400,90 @@ export function ImproveSection({
       setSelectedAuditId(newAudit.id);
       setActiveVersionNum(newAudit.versions?.[0]?.versionNumber ?? 1);
       setProjectFile(null);
+      setPromptComment('');
       onClearPrefilledIdea();
     } catch (err) {
       setScanError(err instanceof Error ? err.message : 'Error al escanear tu proyecto.');
     } finally {
       setScanning(false);
+    }
+  }
+
+  async function handleRefineMasterPrompt(e?: FormEvent) {
+    e?.preventDefault();
+    if (!currentAudit || refiningPrompt) return;
+    const trimmed = promptRefineComment.trim();
+    if (trimmed.length < 3) {
+      setRefinePromptError(
+        'Escribe un comentario o exigencia (aunque sea breve o vaga) para que los subagentes la desglosen.'
+      );
+      return;
+    }
+
+    setRefinePromptError('');
+    setRefiningPrompt(true);
+
+    const applyStaticRefinement = () => {
+      const nextCount = (currentAudit.promptSubAnalysis?.iterationCount ?? 0) + 1;
+      const built = buildStaticDeepenedPrompt({
+        title: currentAudit.title,
+        contentType: currentAudit.detectedContentType,
+        languageOrMedium: currentAudit.detectedLanguageOrMedium,
+        originalRaw: currentAudit.originalIdeaSnapshot?.rawText || currentAudit.inputPreview,
+        userComment: trimmed,
+        iterationCount: nextCount,
+      });
+      commitAuditsUpdate((prev) =>
+        prev.map((a) =>
+          a.id === currentAudit.id
+            ? {
+                ...a,
+                verifiedMasterPrompt: built.verifiedMasterPrompt,
+                promptVerificationNotes: built.promptVerificationNotes,
+                promptSubAnalysis: built.promptSubAnalysis,
+              }
+            : a
+        )
+      );
+      setPromptRefineComment('');
+      setShowSubAnalysisDetails(true);
+    };
+
+    try {
+      if (isStaticPagesHost()) {
+        await new Promise((r) => setTimeout(r, 450));
+        applyStaticRefinement();
+        return;
+      }
+
+      const res = await fetch(`/api/improve/${currentAudit.id}/refine-prompt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userComment: trimmed }),
+      });
+
+      if (isNonJsonApiResponse(res)) {
+        applyStaticRefinement();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo subanalizar y reconstruir el Prompt Maestro.');
+      }
+
+      const updatedAudit = data.audit as ImprovementAudit;
+      commitAuditsUpdate((prev) =>
+        prev.map((a) => (a.id === updatedAudit.id ? updatedAudit : a))
+      );
+      setPromptRefineComment('');
+      setShowSubAnalysisDetails(true);
+    } catch (err) {
+      setRefinePromptError(
+        err instanceof Error ? err.message : 'Error al subanalizar el comentario.'
+      );
+    } finally {
+      setRefiningPrompt(false);
     }
   }
 
@@ -796,6 +896,23 @@ export function ImproveSection({
                 className="sr-only"
               />
             </label>
+
+            <div>
+              <label className="block text-sm font-semibold text-[#121629] mb-1" htmlFor="imp-prompt-comment">
+                Exigencia o comentario para el Prompt Maestro (opcional)
+              </label>
+              <input
+                id="imp-prompt-comment"
+                type="text"
+                value={promptComment}
+                onChange={(e) => setPromptComment(e.target.value)}
+                placeholder="Ej. Haz que se sienta menos genérico, mejora la retención y busca referentes actuales..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#E2E6F0] text-sm text-[#121629]"
+              />
+              <p className="text-[11px] text-[#475069] mt-1">
+                Aunque tu petición sea breve o vaga, los subagentes la subanalizarán, buscarán mejoras en línea y la integrarán en un solo prompt copiable.
+              </p>
+            </div>
 
             {scanError && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
@@ -1418,9 +1535,9 @@ export function ImproveSection({
               </div>
             )}
 
-            {/* Feedback + Verified Master Prompt */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-6 bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 space-y-4">
+            {/* Feedback + Expanded Deep Master Prompt with Comment Sub-Analysis & Live Search */}
+            <div className="space-y-6">
+              <div className="bg-[#F6F7FB] border border-[#E2E6F0] rounded-2xl p-6 space-y-4">
                 <div className="flex items-center gap-2 text-[#121629]">
                   <FileCode2 className="w-5 h-5 text-[#2541B2]" />
                   <h4 className="font-display text-lg font-bold">Feedback completo del escaneo</h4>
@@ -1434,7 +1551,7 @@ export function ImproveSection({
                     <p className="text-xs font-semibold text-[#0F8B7D] mb-2">
                       Puntos fuertes que debes conservar
                     </p>
-                    <ul className="space-y-1.5 text-sm text-[#475069]">
+                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-sm text-[#475069]">
                       {currentAudit.strengths.map((s, idx) => (
                         <li key={idx} className="flex gap-2">
                           <span className="text-[#0F8B7D] font-bold">✓</span>
@@ -1446,36 +1563,130 @@ export function ImproveSection({
                 )}
               </div>
 
-              <div className="lg:col-span-6 bg-[#F6F7FB] border border-[#121629] rounded-2xl p-6 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-[#E84E3C]" />
-                    <h4 className="font-display text-lg font-bold text-[#121629]">
-                      Prompt Maestro Verificado
-                    </h4>
+              <div className="bg-[#F6F7FB] border-2 border-[#121629] rounded-2xl p-6 sm:p-7 space-y-5">
+                {/* Header + Single-Block One-Click Copy */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-5 h-5 text-[#E84E3C]" />
+                      <h4 className="font-display text-xl font-extrabold text-[#121629]">
+                        Prompt Maestro Verificado (1 Solo Bloque Completo)
+                      </h4>
+                    </div>
+                    <p className="text-xs text-[#475069] mt-1">
+                      Integra el subanálisis de tus comentarios, el trabajo directo de cada subagente y mejoras buscadas en línea en un único texto listo para copiar.
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopyText(currentAudit.verifiedMasterPrompt, 'master')}
-                    className="px-3 py-1.5 bg-[#121629] hover:bg-[#1E2440] text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 bg-[#121629] hover:bg-[#1E2440] text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {copiedId === 'master' ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        Copiado
+                        <Check className="w-4 h-4 text-emerald-400" />
+                        ¡Todo el prompt copiado!
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5" />
-                        Copiar prompt maestro
+                        <Copy className="w-4 h-4" />
+                        Copiar prompt completo
                       </>
                     )}
                   </button>
                 </div>
 
-                <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] bg-white border border-[#E2E6F0] rounded-xl p-4 leading-relaxed max-h-64 overflow-y-auto">
-                  {currentAudit.verifiedMasterPrompt}
-                </pre>
+                {/* Comment Sub-Analyzer & Online Search Input */}
+                <form
+                  onSubmit={handleRefineMasterPrompt}
+                  className="bg-white border border-[#E2E6F0] rounded-2xl p-4 sm:p-5 space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label
+                      htmlFor="refine-master-comment"
+                      className="text-xs sm:text-sm font-bold text-[#121629] inline-flex items-center gap-2"
+                    >
+                      <Search className="w-4 h-4 text-[#2541B2]" />
+                      Agrega un comentario o exigencia para profundizar el Prompt Maestro
+                    </label>
+                    {currentAudit.promptSubAnalysis && (
+                      <span className="font-mono-tabular text-[11px] font-semibold text-[#0F8B7D]">
+                        Iteración #{currentAudit.promptSubAnalysis.iterationCount}
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-[#475069]">
+                    Incluso si escribes algo breve o vago (ej. «quiero que enganche más», «corrige fallos raros» o «hazlo más bonito y rápido»), nuestros subagentes lo subanalizarán, buscarán mejoras vigentes en internet y reescribirán el prompt completo arriba.
+                  </p>
+
+                  <div className="flex flex-col md:flex-row gap-3">
+                    <textarea
+                      id="refine-master-comment"
+                      rows={2}
+                      value={promptRefineComment}
+                      onChange={(e) => setPromptRefineComment(e.target.value)}
+                      placeholder="Escribe tu comentario o exigencia específica o vaga aquí..."
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] text-sm text-[#121629] focus:outline-none focus:ring-2 focus:ring-[#2541B2]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={refiningPrompt}
+                      className="px-5 py-2.5 bg-[#2541B2] hover:bg-[#1C3391] disabled:opacity-60 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Send className={`w-4 h-4 ${refiningPrompt ? 'animate-pulse' : ''}`} />
+                      {refiningPrompt
+                        ? 'Subanalizando y buscando en línea...'
+                        : 'Subanalizar, buscar y actualizar Prompt'}
+                    </button>
+                  </div>
+
+                  {refinePromptError && (
+                    <p className="text-xs text-rose-700 font-medium">{refinePromptError}</p>
+                  )}
+                </form>
+
+                {/* Sub-Analysis & Specialist Subagent Work Breakdown */}
+                {currentAudit.promptSubAnalysis && (
+                  <div className="bg-white border border-[#E2E6F0] rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h5 className="font-display text-sm sm:text-base font-bold text-[#121629]">
+                          Subanálisis, búsqueda en línea y aporte verificado de subagentes
+                        </h5>
+                        <p className="text-xs text-[#475069]">
+                          Todo este desglose ya quedó compilado dentro del Prompt Maestro de abajo.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowSubAnalysisDetails((v) => !v)}
+                        className="text-xs font-semibold text-[#2541B2] hover:underline cursor-pointer shrink-0"
+                      >
+                        {showSubAnalysisDetails ? 'Ocultar desglose' : 'Ver desglose'}
+                      </button>
+                    </div>
+
+                    {showSubAnalysisDetails && (
+                      <SubAnalysisBreakdown analysis={currentAudit.promptSubAnalysis} />
+                    )}
+                  </div>
+                )}
+
+                {/* Unified Single-Text Prompt Display */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#475069]">
+                    <span className="font-semibold text-[#121629]">
+                      Texto único completo (secciones [1] a [6] listas para pegar en cualquier IA)
+                    </span>
+                    <span className="font-mono-tabular">
+                      {currentAudit.verifiedMasterPrompt.length} caracteres
+                    </span>
+                  </div>
+                  <pre className="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#121629] bg-white border border-[#E2E6F0] rounded-xl p-4 sm:p-5 leading-relaxed max-h-[26rem] overflow-y-auto">
+                    {currentAudit.verifiedMasterPrompt}
+                  </pre>
+                </div>
 
                 <p className="text-xs text-[#475069]">
                   {currentAudit.promptVerificationNotes}
@@ -1680,3 +1891,115 @@ export function ImproveSection({
     </section>
   );
 }
+
+function SubAnalysisBreakdown({ analysis }: { analysis: PromptSubAnalysis }) {
+  return (
+    <div className="space-y-4 pt-3 border-t border-[#E2E6F0]">
+      {/* Detected Intent from User Comment */}
+      <div className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-1">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#2541B2]">
+          Subanálisis de tu exigencia: «{analysis.originalComment}»
+        </p>
+        <p className="text-xs sm:text-sm text-[#121629] font-medium leading-relaxed">
+          {analysis.detectedIntent}
+        </p>
+      </div>
+
+      {/* Resolved Ambiguities + Unpacked Specs */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
+          <p className="text-xs font-bold text-[#121629]">
+            Ambigüedades aclaradas y decisiones fijadas
+          </p>
+          <ul className="space-y-1.5 text-xs text-[#323A52] leading-relaxed">
+            {analysis.resolvedAmbiguities.map((item, idx) => (
+              <li key={idx} className="flex gap-2">
+                <span className="font-mono-tabular font-bold text-[#E84E3C]">
+                  0{idx + 1}.
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="p-4 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-2">
+          <p className="text-xs font-bold text-[#121629]">
+            Sub-requisitos 100% específicos extraídos
+          </p>
+          <ul className="space-y-1.5 text-xs text-[#323A52] leading-relaxed">
+            {analysis.unpackedSpecifications.map((spec, idx) => (
+              <li key={idx} className="flex gap-2">
+                <span className="font-bold text-[#0F8B7D]">✓</span>
+                <span>{spec}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Subagent Contributions inside the Prompt */}
+      {analysis.subagentContributions.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-[#121629]">
+            Trabajo de cada subagente integrado dentro del Prompt Maestro
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {analysis.subagentContributions.map((sub, idx) => (
+              <div
+                key={`${sub.agentName}-${idx}`}
+                className="p-3.5 rounded-xl bg-[#F6F7FB] border border-[#E2E6F0] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#2541B2]">{sub.agentName}</span>
+                  <span className="text-[11px] font-medium text-[#475069]">{sub.focusArea}</span>
+                </div>
+                <p className="text-xs text-[#121629] leading-relaxed">{sub.concreteOutput}</p>
+                <p className="text-[11px] text-[#0F8B7D] font-medium">
+                  Impacto verificado: {sub.impactCheck}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Online Improvements & Grounding Sources */}
+      {analysis.webImprovementFindings.length > 0 && (
+        <div className="p-4 rounded-xl bg-[#EEF7F5]/65 border border-[#0F8B7D]/30 space-y-2.5">
+          <p className="text-xs font-bold text-[#0F8B7D] inline-flex items-center gap-1.5">
+            <Globe className="w-3.5 h-3.5" />
+            Mejoras actuales investigadas en línea
+          </p>
+          <ul className="space-y-1.5 text-xs text-[#121629] leading-relaxed">
+            {analysis.webImprovementFindings.map((finding, idx) => (
+              <li key={idx}>• {finding}</li>
+            ))}
+          </ul>
+          {analysis.webSources.length > 0 && (
+            <div className="pt-2 border-t border-[#0F8B7D]/20 flex flex-wrap gap-3">
+              {analysis.webSources.map((src) => (
+                <a
+                  key={src.uri}
+                  href={src.uri}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2541B2] hover:underline"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span className="truncate max-w-[260px]">{src.title}</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Impact Verification Summary */}
+      <p className="text-xs font-medium text-[#0F8B7D] bg-[#F6F7FB] border border-[#E2E6F0] rounded-xl px-3.5 py-2.5">
+        {analysis.impactVerificationReport}
+      </p>
+    </div>
+  );
+}
+

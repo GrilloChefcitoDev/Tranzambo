@@ -203,6 +203,7 @@ export default function App() {
               authorFrame: updated.avatarFrame,
               authorFramePrimary: updated.frameColorPrimary,
               authorFrameSecondary: updated.frameColorSecondary,
+              authorCustomFrameRecipe: updated.customFrameRecipe,
               authorBannerUrl: updated.bannerUrl,
               authorBannerKind: updated.bannerKind,
               authorBannerColor: updated.bannerColor,

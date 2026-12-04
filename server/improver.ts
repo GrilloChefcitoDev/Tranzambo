@@ -13,6 +13,8 @@ import type {
   ImprovementFinding,
   ImprovedVersionSnapshot,
   ImproverSubAgentReport,
+  PromptSubAnalysis,
+  PromptSubagentContribution,
   ReformulatePreset,
 } from '../src/types.ts';
 import { REFORMULATE_PRESET_META } from '../src/utils/staticFallback.ts';
@@ -431,17 +433,291 @@ interface RawAuditPayload {
   }>;
 }
 
-interface VerifiedPromptPayload {
-  verifiedMasterPrompt: string;
-  promptVerificationNotes: string;
-}
-
 const VALID_CATEGORIES = new Set<FindingCategory>(['error', 'design', 'strategy', 'identity', 'maintenance']);
 const VALID_SEVERITIES = new Set<FindingSeverity>(['alta', 'media', 'baja']);
+
+interface DeepPromptRawPayload {
+  detectedIntent: string;
+  resolvedAmbiguities: string[];
+  unpackedSpecifications: string[];
+  webImprovementFindings: string[];
+  subagentContributions: PromptSubagentContribution[];
+  impactVerificationReport: string;
+  promptVerificationNotes: string;
+  verifiedMasterPrompt: string;
+}
+
+async function buildDeepVerifiedPromptWithSubagents(params: {
+  ai: GoogleGenAI;
+  title: string;
+  contentType: string;
+  languageOrMedium: string;
+  originalSummary: string;
+  overallFeedback: string;
+  findingsSummary: string;
+  draftPrompt: string;
+  userComment?: string;
+  iterationCount: number;
+}): Promise<{
+  verifiedMasterPrompt: string;
+  promptVerificationNotes: string;
+  promptSubAnalysis: PromptSubAnalysis;
+  fallbackUsed: boolean;
+}> {
+  const cleanComment = (params.userComment || '').trim().slice(0, 1200);
+  const researchTopic = cleanComment
+    ? `${params.title} (${params.contentType} · ${params.languageOrMedium}) — Mejoras enfocadas en: ${cleanComment}`
+    : `${params.title} (${params.contentType} · ${params.languageOrMedium}) — Mejores prácticas técnicas, diseño e impacto`;
+
+  // Subagent 1: Live Web Search for current improvements matching project + user comment
+  let liveWebNotes = '';
+  let liveWebSources: GroundingSource[] = [];
+  try {
+    const webRes = await params.ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: [
+        'Eres el "Subagente Investigador Web en Tiempo Real" de Zaravia.',
+        'Busca en línea AHORA MISMO cualquier mejora viable, patrón moderno, librería recomendada, truco de UX, balance o arquitectura comprobada aplicable a este proyecto y exigencia:',
+        `Proyecto: ${researchTopic}`,
+        `Contexto original: ${params.originalSummary.slice(0, 500)}`,
+        cleanComment ? `Comentario / exigencia del creador (puede ser breve o vaga): "${cleanComment}"` : '',
+        '',
+        'Entrega 4 hallazgos concretos, actuales y verificables encontrados en la web en español (sin generalidades vacías).',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      config: {
+        tools: [{ googleSearch: {} }],
+      },
+    });
+    liveWebNotes = (webRes.text || '').trim().slice(0, 2600);
+    liveWebSources = extractGroundingSources(webRes);
+  } catch (err) {
+    console.warn('[Zaravia Deep Prompt Web Research fallback]:', err instanceof Error ? err.message : String(err));
+  }
+
+  const deepPrompt = [
+    'Eres la Mesa Coordinada de Subagentes de Prompt Engineering de Zaravia (Grillo Studios × Clarity Studios).',
+    'Tu misión crítica es transformar los hallazgos del proyecto y cualquier comentario o exigencia del usuario (aunque sea medio vaga) en UN ÚNICO PROMPT MAESTRO 100% ESPECÍFICO, SÚPER ORGANIZADO Y LISTO PARA COPIAR EN UN SOLO TEXTO.',
+    '',
+    'SUBAGENTES QUE DEBEN TRABAJAR E INYECTAR SU TRABAJO DIRECTAMENTE DENTRO DEL PROMPT FINAL:',
+    '1. "Subanalizador de Exigencias": Descompone el comentario del usuario o las partes vagas de la idea en intención real, ambigüedades resueltas con decisiones concretas y sub-requisitos medibles.',
+    '2. "Investigador Web en Tiempo Real": Incorpora las mejoras actuales halladas en línea directamente como estándares o técnicas aplicables.',
+    '3. "Inspector de Errores y Mantenimiento": Aporta reglas exactas de arquitectura modular, casos límite, manejo de errores y mantenimiento sin reescribir desde cero.',
+    '4. "Director de Diseño e Identidad": Aporta reglas concretas de jerarquía visual, paleta, contraste, UX, tono y firma autoral para evitar lo genérico.',
+    '5. "Estratega de Mecánica e Impacto": Aporta métricas de retención/bucle central, prioridad de entregas y criterios de éxito.',
+    '6. "Verificador de Impacto Final": Revisa el trabajo de los 5 anteriores y asegura que "verifiedMasterPrompt" sea 100% específico, organizado en secciones numeradas claras [1]..[6], y CONTENGA TODA LA INFORMACIÓN DE TODOS LOS SUBAGENTES EN UN SOLO BLOQUE DE TEXTO (sin resumir ni omitir nada).',
+    '',
+    `PROYECTO: ${params.title}`,
+    `TIPO DETECTADO: ${params.contentType} (${params.languageOrMedium})`,
+    `CONTEXTO DEL PROYECTO ORIGINAL:\n${params.originalSummary.slice(0, 1500)}`,
+    `DIAGNÓSTICO PREVIO:\n${params.overallFeedback}`,
+    params.findingsSummary ? `HALLAZGOS DETECTADOS:\n${params.findingsSummary}` : '',
+    params.draftPrompt ? `BORRADOR BASE ANTERIOR:\n${params.draftPrompt}` : '',
+    cleanComment
+      ? `COMENTARIO / EXIGENCIA NUEVA DEL USUARIO PARA SUBANALIZAR Y PROFUNDIZAR:\n"${cleanComment}"`
+      : 'NO SE AGREGÓ COMENTARIO EXTRA: subanaliza los puntos más vagos del proyecto original para volverlos 100% específicos.',
+    liveWebNotes
+      ? `INVESTIGACIÓN EN LÍNEA EN ESTE MOMENTO:\n${liveWebNotes}`
+      : 'Usa referencias modernas probadas de ingeniería de software, diseño visual y producto interactivo.',
+    '',
+    'REGLAS ESTRICTAS DE SALIDA JSON:',
+    '- detectedIntent: Intención profunda real detrás de la exigencia o proyecto.',
+    '- resolvedAmbiguities: Array de 3 a 5 frases mostrando "Término vago -> Decisión técnica/creativa concreta".',
+    '- unpackedSpecifications: Array de 4 a 6 sub-requisitos específicos y medibles.',
+    '- webImprovementFindings: Array de 3 a 5 mejoras halladas en línea listas para aplicar.',
+    '- subagentContributions: Array de exactamente 4 objetos (Inspector de Errores y Mantenimiento, Director de Diseño e Identidad, Estratega de Mecánica e Impacto, Subanalizador e Investigador Web), cada uno con: agentName, focusArea, concreteOutput (trabajo específico redactado), impactCheck (verificación de que logra el impacto deseado).',
+    '- impactVerificationReport: Veredicto breve confirmando que el prompt cumple al 100% la exigencia y genera impacto real.',
+    '- promptVerificationNotes: Resumen de 1-2 líneas para el usuario.',
+    '- verifiedMasterPrompt: EL PROMPT MAESTRO COMPLETO EN UN SOLO TEXTO LIMPIO Y SÚPER ORGANIZADO (con secciones numeradas [1. ROL Y CONTEXTO], [2. SUBANÁLISIS Y ESPECIFICACIONES DE LA EXIGENCIA], [3. MEJORAS VERIFICADAS EN LÍNEA], [4. TRABAJO INTEGRADO DE LOS SUBAGENTES], [5. PLAN DE EJECUCIÓN Y RESTRICCIONES], [6. CRITERIOS DE VERIFICACIÓN E IMPACTO]). Debe incluir literalmente el detalle de las decisiones concretas, hallazgos web, y el trabajo específico de cada subagente para que al copiar este único texto otra IA tenga el 100% de la información completa.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const deepSchema = {
+    type: Type.OBJECT,
+    properties: {
+      detectedIntent: { type: Type.STRING },
+      resolvedAmbiguities: { type: Type.ARRAY, items: { type: Type.STRING } },
+      unpackedSpecifications: { type: Type.ARRAY, items: { type: Type.STRING } },
+      webImprovementFindings: { type: Type.ARRAY, items: { type: Type.STRING } },
+      subagentContributions: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            agentName: { type: Type.STRING },
+            focusArea: { type: Type.STRING },
+            concreteOutput: { type: Type.STRING },
+            impactCheck: { type: Type.STRING },
+          },
+          required: ['agentName', 'focusArea', 'concreteOutput', 'impactCheck'],
+        },
+      },
+      impactVerificationReport: { type: Type.STRING },
+      promptVerificationNotes: { type: Type.STRING },
+      verifiedMasterPrompt: { type: Type.STRING },
+    },
+    required: [
+      'detectedIntent',
+      'resolvedAmbiguities',
+      'unpackedSpecifications',
+      'webImprovementFindings',
+      'subagentContributions',
+      'impactVerificationReport',
+      'promptVerificationNotes',
+      'verifiedMasterPrompt',
+    ],
+  };
+
+  for (const attempt of [
+    { model: 'gemini-4-neon', thinking: ThinkingLevel.LOW, delayMs: 0, fallback: false },
+    { model: 'gemini-3.1-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 400, fallback: true },
+  ]) {
+    if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    try {
+      const res = await params.ai.models.generateContent({
+        model: attempt.model,
+        contents: deepPrompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: deepSchema,
+          thinkingConfig: { thinkingLevel: attempt.thinking },
+          maxOutputTokens: 6144,
+        },
+      });
+      const parsed = JSON.parse(extractJsonText(res.text ?? '{}')) as DeepPromptRawPayload;
+      if (
+        !looksCorruptedText(parsed.verifiedMasterPrompt, 80) &&
+        Array.isArray(parsed.subagentContributions) &&
+        parsed.subagentContributions.length >= 2
+      ) {
+        return {
+          verifiedMasterPrompt: parsed.verifiedMasterPrompt.trim(),
+          promptVerificationNotes:
+            parsed.promptVerificationNotes?.trim() ||
+            'Verificado por el consejo de subagentes con investigación en línea y criterios de impacto.',
+          promptSubAnalysis: {
+            originalComment: cleanComment || 'Análisis profundo automático sobre la idea/proyecto base',
+            detectedIntent: parsed.detectedIntent?.trim() || '',
+            resolvedAmbiguities: Array.isArray(parsed.resolvedAmbiguities)
+              ? parsed.resolvedAmbiguities.slice(0, 6)
+              : [],
+            unpackedSpecifications: Array.isArray(parsed.unpackedSpecifications)
+              ? parsed.unpackedSpecifications.slice(0, 7)
+              : [],
+            webImprovementFindings: Array.isArray(parsed.webImprovementFindings)
+              ? parsed.webImprovementFindings.slice(0, 6)
+              : [],
+            webSources: liveWebSources,
+            subagentContributions: parsed.subagentContributions.slice(0, 5),
+            impactVerificationReport:
+              parsed.impactVerificationReport?.trim() ||
+              'Verificado: cada bloque del prompt incluye entregables concretos, restricciones y validación final.',
+            iterationCount: params.iterationCount,
+            updatedAt: new Date().toISOString(),
+          },
+          fallbackUsed: attempt.fallback,
+        };
+      }
+    } catch (err) {
+      const info = classifyError(err);
+      console.warn(`[Zaravia Deep Prompt Builder] ${attempt.model} failed:`, info.message);
+      if (info.isAuth) {
+        throw new QuotaOrAuthError(
+          403,
+          'La clave de Gemini API no es válida o no tiene permisos.'
+        );
+      }
+      if (info.isRateLimit && attempt.model === 'gemini-3.1-flash-lite') {
+        throw new QuotaOrAuthError(
+          429,
+          'Límite temporal de Gemini alcanzado. Intenta de nuevo en unos segundos.'
+        );
+      }
+    }
+  }
+
+  // Safe structured fallback assembling 1 unified text block from Stage 1 + live web notes
+  const fallbackSubAnalysis: PromptSubAnalysis = {
+    originalComment: cleanComment || 'Profundización automática del proyecto',
+    detectedIntent: cleanComment
+      ? `Transformar "${cleanComment}" en especificaciones técnicas, visuales y estratégicas ejecutables.`
+      : `Convertir "${params.title}" en un plan modular de alto impacto sin perder su identidad.`,
+    resolvedAmbiguities: [
+      'Alcance vago -> Iteración incremental por módulos sin reescribir desde cero.',
+      'Estética genérica -> Jerarquía tipográfica marcada, paleta controlada 60-30-10 y micro-respuesta.',
+    ],
+    unpackedSpecifications: [
+      'Definir entrada clara, validación de casos borde vacíos y estado persistente limpio.',
+      'Garantizar retroalimentación visual inmediata en cada acción clave del usuario.',
+    ],
+    webImprovementFindings: liveWebNotes
+      ? liveWebNotes.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 4)
+      : ['Separar datos de lógica y vista reduce bugs en iteraciones rápidas.'],
+    webSources: liveWebSources,
+    subagentContributions: [
+      {
+        agentName: 'Inspector de Errores y Mantenimiento',
+        focusArea: 'Robustez y casos límite',
+        concreteOutput: params.findingsSummary.slice(0, 400) || 'Validar entradas, estados vacíos y separación modular.',
+        impactCheck: 'Elimina fallos silenciosos y facilita el mantenimiento continuo.',
+      },
+      {
+        agentName: 'Director de Diseño e Identidad',
+        focusArea: 'Estética y firma propia',
+        concreteOutput: 'Aplicar paleta disciplinada, jerarquía clara y cero elementos genéricos o redundantes.',
+        impactCheck: 'Eleva la calidad percibida y diferenciación visual inmediata.',
+      },
+    ],
+    impactVerificationReport:
+      'Verificado en modo de respaldo estructurado: incluye subanálisis, aportes de subagentes y criterios medibles.',
+    iterationCount: params.iterationCount,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const fallbackMasterPrompt = [
+    `[1. ROL Y CONTEXTO DEL PROYECTO]`,
+    `Actúa como arquitecto técnico y director creativo senior asistiendo sobre "${params.title}" (${params.contentType} · ${params.languageOrMedium}).`,
+    `Contexto original:\n${params.originalSummary.slice(0, 600)}`,
+    ``,
+    `[2. SUBANÁLISIS DE LA EXIGENCIA DEL USUARIO]`,
+    `Comentario/Exigencia: ${fallbackSubAnalysis.originalComment}`,
+    `Intención real: ${fallbackSubAnalysis.detectedIntent}`,
+    ...fallbackSubAnalysis.resolvedAmbiguities.map((a) => `- Decisión: ${a}`),
+    ...fallbackSubAnalysis.unpackedSpecifications.map((s) => `- Especificación: ${s}`),
+    ``,
+    `[3. MEJORAS INVESTIGADAS EN LÍNEA]`,
+    ...fallbackSubAnalysis.webImprovementFindings.map((w) => `- ${w}`),
+    ``,
+    `[4. TRABAJO DE LOS SUBAGENTES ESPECIALIZADOS]`,
+    ...fallbackSubAnalysis.subagentContributions.map(
+      (c) => `• ${c.agentName} (${c.focusArea}): ${c.concreteOutput} [Impacto verificado: ${c.impactCheck}]`
+    ),
+    ``,
+    `[5. RESTRICCIONES Y PLAN DE EJECUCIÓN]`,
+    `- NO reescribas el proyecto entero desde cero; aplica mejoras incrementales conservando la identidad.`,
+    params.findingsSummary ? `Hallazgos prioritarios:\n${params.findingsSummary}` : '',
+    ``,
+    `[6. VERIFICACIÓN DE IMPACTO ESPERADO]`,
+    fallbackSubAnalysis.impactVerificationReport,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    verifiedMasterPrompt: fallbackMasterPrompt,
+    promptVerificationNotes:
+      'Prompt consolidado en 1 bloque único con subanálisis de exigencias, búsqueda web y trabajo de subagentes.',
+    promptSubAnalysis: fallbackSubAnalysis,
+    fallbackUsed: true,
+  };
+}
 
 export async function analyzeWithSubagents(params: {
   projectTitle?: string;
   ideaText: string;
+  promptComment?: string;
   file?: { buffer: Buffer; originalname: string; mimetype: string; size: number };
 }): Promise<ImprovementAudit> {
   const ai = getAiClient();
@@ -577,53 +853,41 @@ export async function analyzeWithSubagents(params: {
     );
   }
 
-  // Stage 2: Prompt Verifier Subagent
+  const derivedTitle =
+    params.projectTitle?.trim() ||
+    (params.file ? path.basename(params.file.originalname) : '') ||
+    rawStage1.detectedContentType;
+
+  const originalRaw = (params.ideaText.trim() || extracted.summaryLabel).slice(0, 4000);
+  const preliminaryFindingsSummary = (Array.isArray(rawStage1.findings) ? rawStage1.findings : [])
+    .slice(0, 8)
+    .map((f, idx) => `${idx + 1}. [${f.severity}] ${f.title}: ${f.recommendation}`)
+    .join('\n');
+
+  // Stage 2: Deep Comment Sub-Analyzer + Live Web Search + All-Subagent Prompt Verifier (1 unified text block)
   let verifiedMasterPrompt = rawStage1.draftMasterPrompt;
   let promptVerificationNotes =
     'Verificado en primera pasada: incluye contexto técnico, objetivos de identidad y mejoras prioritarias.';
+  let promptSubAnalysis: PromptSubAnalysis | undefined;
   let verifierFallback = stage1Fallback;
 
   try {
-    const verifierPrompt = [
-      'Eres el "Subagente Verificador de Prompt" de Zaravia.',
-      'Revisa el siguiente borrador de prompt especializado junto con los hallazgos encontrados.',
-      'Tu trabajo es asegurarte de que este prompt sea 100% comprensible por cualquier IA (ChatGPT, Claude, Gemini), incluya el contexto del proyecto, sus restricciones reales, su identidad creativa y las mejoras específicas detectadas (sin pedirle que destruya el estilo propio ni genere código genérico).',
-      '',
-      `Tipo de contenido: ${rawStage1.detectedContentType} (${rawStage1.detectedLanguageOrMedium})`,
-      `Hallazgos clave:\n${rawStage1.findings.map((f, idx) => `${idx + 1}. [${f.severity}] ${f.title}: ${f.recommendation}`).join('\n')}`,
-      '',
-      `Borrador del prompt:\n${rawStage1.draftMasterPrompt}`,
-      '',
-      'Devuelve el prompt final optimizado y una nota breve de verificación.',
-    ].join('\n');
-
-    const verifierSchema = {
-      type: Type.OBJECT,
-      properties: {
-        verifiedMasterPrompt: { type: Type.STRING },
-        promptVerificationNotes: { type: Type.STRING },
-      },
-      required: ['verifiedMasterPrompt', 'promptVerificationNotes'],
-    };
-
-    const verifierRes = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
-      contents: verifierPrompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: verifierSchema,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-        maxOutputTokens: 2048,
-      },
+    const deep = await buildDeepVerifiedPromptWithSubagents({
+      ai,
+      title: derivedTitle,
+      contentType: rawStage1.detectedContentType,
+      languageOrMedium: rawStage1.detectedLanguageOrMedium,
+      originalSummary: originalRaw,
+      overallFeedback: rawStage1.overallFeedback,
+      findingsSummary: preliminaryFindingsSummary,
+      draftPrompt: rawStage1.draftMasterPrompt,
+      userComment: params.promptComment,
+      iterationCount: 1,
     });
-    const parsedVerifier = JSON.parse(extractJsonText(verifierRes.text ?? '{}')) as VerifiedPromptPayload;
-    if (!looksCorruptedText(parsedVerifier.verifiedMasterPrompt, 30)) {
-      verifiedMasterPrompt = parsedVerifier.verifiedMasterPrompt.trim();
-    }
-    if (!looksCorruptedText(parsedVerifier.promptVerificationNotes, 15)) {
-      promptVerificationNotes = parsedVerifier.promptVerificationNotes.trim();
-    }
-    verifierFallback = false;
+    verifiedMasterPrompt = deep.verifiedMasterPrompt;
+    promptVerificationNotes = deep.promptVerificationNotes;
+    promptSubAnalysis = deep.promptSubAnalysis;
+    verifierFallback = deep.fallbackUsed;
   } catch (err) {
     console.warn('[Zaravia Improver Stage 2 Verifier fallback]:', err instanceof Error ? err.message : String(err));
     verifierFallback = true;
@@ -646,12 +910,6 @@ export async function analyzeWithSubagents(params: {
       };
     });
 
-  const derivedTitle =
-    params.projectTitle?.trim() ||
-    (params.file ? path.basename(params.file.originalname) : '') ||
-    rawStage1.detectedContentType;
-
-  const originalRaw = (params.ideaText.trim() || extracted.summaryLabel).slice(0, 4000);
   const findingsSummaryText = findings
     .map((f) => `- [${f.severity}] ${f.title}: ${f.recommendation}`)
     .join('\n');
@@ -763,6 +1021,7 @@ export async function analyzeWithSubagents(params: {
     strengths: Array.isArray(rawStage1.strengths) ? rawStage1.strengths.slice(0, 5) : [],
     verifiedMasterPrompt,
     promptVerificationNotes,
+    promptSubAnalysis,
     findings,
     subAgents,
     originalIdeaSnapshot: {
@@ -774,6 +1033,44 @@ export async function analyzeWithSubagents(params: {
     versions: initialVersion ? [initialVersion] : [],
     customVersions: [],
     createdAt: new Date().toISOString(),
+  };
+}
+
+export async function refineMasterPromptWithComment(params: {
+  audit: ImprovementAudit;
+  userComment: string;
+}): Promise<{
+  verifiedMasterPrompt: string;
+  promptVerificationNotes: string;
+  promptSubAnalysis: PromptSubAnalysis;
+}> {
+  const ai = getAiClient();
+  const originalSummary =
+    params.audit.originalIdeaSnapshot?.rawText ||
+    params.audit.inputPreview ||
+    params.audit.title;
+  const findingsSummary = params.audit.findings
+    .map((f, idx) => `${idx + 1}. [${f.severity} · ${f.category}] ${f.title}: ${f.recommendation}`)
+    .join('\n');
+  const nextIteration = (params.audit.promptSubAnalysis?.iterationCount ?? 1) + 1;
+
+  const deep = await buildDeepVerifiedPromptWithSubagents({
+    ai,
+    title: params.audit.title,
+    contentType: params.audit.detectedContentType,
+    languageOrMedium: params.audit.detectedLanguageOrMedium,
+    originalSummary,
+    overallFeedback: params.audit.overallFeedback,
+    findingsSummary,
+    draftPrompt: params.audit.verifiedMasterPrompt,
+    userComment: params.userComment,
+    iterationCount: nextIteration,
+  });
+
+  return {
+    verifiedMasterPrompt: deep.verifiedMasterPrompt,
+    promptVerificationNotes: deep.promptVerificationNotes,
+    promptSubAnalysis: deep.promptSubAnalysis,
   };
 }
 

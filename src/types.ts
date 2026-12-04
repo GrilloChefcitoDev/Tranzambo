@@ -18,6 +18,46 @@ export type AvatarFrameId =
 
 export type BannerKind = 'color' | 'image' | 'gif' | 'video';
 
+export interface CustomFrameRecipe {
+  id: string;
+  name: string;
+  tagline: string;
+  rationale: string;
+  discordComparison: string;
+  qualityScore: number;
+  outerStyle:
+    | 'astrolabe'
+    | 'prism_wings'
+    | 'orbital_rings'
+    | 'forge_crest'
+    | 'crystal_hex'
+    | 'laurel_crown'
+    | 'harmonic_bars';
+  innerStyle: 'gradient_seal' | 'faceted_bevel' | 'dashed_telemetry' | 'double_trim';
+  accentMotif: 'prisma_star' | 'gem_facets' | 'orbital_moons' | 'spark_nodes' | 'corner_blades';
+  motionMode: 'orbit' | 'prism_breathe' | 'pulse' | 'radiant_shimmer';
+  cornerCount: number;
+  orbitCount: number;
+  ringThickness: number;
+  glowIntensity: number;
+  defaultPrimary: string;
+  defaultSecondary: string;
+}
+
+export interface FrameSubagentIteration {
+  round: number;
+  agentName: string;
+  stageLabel: string;
+  critiqueOrAction: string;
+  score: number;
+}
+
+export interface FrameDesignResult {
+  recipe: CustomFrameRecipe;
+  iterations: FrameSubagentIteration[];
+  createdAt: string;
+}
+
 export interface MediaAdjust {
   scale: number; // 1.0 to 2.2
   posX: number;  // 0 to 100 (%)
@@ -35,6 +75,7 @@ export interface AuthorIdentity {
   avatarFrame: AvatarFrameId;
   frameColorPrimary?: string;
   frameColorSecondary?: string;
+  customFrameRecipe?: CustomFrameRecipe;
   bannerUrl: string;
   bannerKind: BannerKind;
   bannerColor: string;
@@ -56,6 +97,7 @@ export interface UserProfile {
   avatarFrame: AvatarFrameId;
   frameColorPrimary?: string;
   frameColorSecondary?: string;
+  customFrameRecipe?: CustomFrameRecipe;
   bannerUrl: string;
   bannerKind: BannerKind;
   bannerColor: string;
@@ -124,6 +166,7 @@ export interface Publication {
   authorFrame?: AvatarFrameId;
   authorFramePrimary?: string;
   authorFrameSecondary?: string;
+  authorCustomFrameRecipe?: CustomFrameRecipe;
   authorBannerUrl?: string;
   authorBannerKind?: BannerKind;
   authorBannerColor?: string;
@@ -286,6 +329,26 @@ export interface OriginalIdeaSnapshot {
   weakPoints: string[];
 }
 
+export interface PromptSubagentContribution {
+  agentName: string;
+  focusArea: string;
+  concreteOutput: string;
+  impactCheck: string;
+}
+
+export interface PromptSubAnalysis {
+  originalComment: string;
+  detectedIntent: string;
+  resolvedAmbiguities: string[];
+  unpackedSpecifications: string[];
+  webImprovementFindings: string[];
+  webSources: GroundingSource[];
+  subagentContributions: PromptSubagentContribution[];
+  impactVerificationReport: string;
+  iterationCount: number;
+  updatedAt: string;
+}
+
 export interface ImprovementAudit {
   id: string;
   title: string;
@@ -300,6 +363,7 @@ export interface ImprovementAudit {
   strengths: string[];
   verifiedMasterPrompt: string;
   promptVerificationNotes: string;
+  promptSubAnalysis?: PromptSubAnalysis;
   findings: ImprovementFinding[];
   subAgents: ImproverSubAgentReport[];
   originalIdeaSnapshot?: OriginalIdeaSnapshot;
